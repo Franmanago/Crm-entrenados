@@ -486,6 +486,7 @@ body.mini-on .tmr-fab{display:none}
 .tst-inv{margin:8px 0 0;font-size:13.5px;color:var(--bad)}
 .tst-sh{margin:10px 0 4px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--warn)}
 .tst-b .tst-sh:first-child{margin-top:0}
+  .mod-s{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft,#ECF5CC);font-size:13px}
   .ext-hoy{margin:10px 0}.ext-t{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 </style>
 </head>
@@ -755,7 +756,8 @@ function semanaCardHTML(R,secs,S0,dist){
   const sel=secs.length>1?`<label class="sec-sel"><span class="sr">Semanas</span><select data-secsel="1">${secs.map((s,i)=>`<option value="${i}" ${i===secI?'selected':''}>${esc(s.titulo||'Sección '+(i+1))}</option>`).join('')}</select></label>`:'';
   const dias=vis.map(i=>{const d=S0.dias[i],f=hechoSemana(d.uid);
     return `<button class="dd${f?' si':''}${i===diaI?' sel':''}" data-dia="${i}" aria-pressed="${i===diaI}"><b>${f?'✓ ':''}${esc(diaCorto(d,i))}</b>${f?`<small>${DIAS_N[parse(f).getDay()].slice(0,3)} ${fmt(f)}</small>`:''}</button>`}).join('');
-  return `<div class="card pad wkc${ok?' ok':''}"><div class="wkc-h"><span>${ok?'<b>¡Semana completa!</b>':`Esta semana <b>${hechos} de ${meta||'?'}</b>`}</span>${sel}</div>
+  const mod=R._mod?`<div class="mod-s"><b>Semana ${R._mod.i+1} · ${esc(R._mod.tipo.charAt(0)+R._mod.tipo.slice(1).toLowerCase())}</b><span>${R._mod.tipo==='CARGA'?'Hacé tu rutina base.':'Tus días tienen '+esc(R._mod.txt)+'.'}${R._mod.test?' Esta semana hay test.':''} Lo del club no cambia.</span></div>`:'';
+  return mod+`<div class="card pad wkc${ok?' ok':''}"><div class="wkc-h"><span>${ok?'<b>¡Semana completa!</b>':`Esta semana <b>${hechos} de ${meta||'?'}</b>`}</span>${sel}</div>
     ${meta?`<div class="wkc-bar"><i style="width:${Math.min(100,hechos/meta*100)}%"></i></div>`:''}<div class="dds" style="grid-template-columns:repeat(${Math.min(4,Math.max(1,vis.length))},minmax(0,1fr))">${dias}</div>${hechoStripHTML(S0)}</div>`;
 }
 function hechoStripHTML(S0){const d=(S0.dias||[])[diaI];if(!d)return'';const f=hechoSemana(d.uid);if(!f)return'';
@@ -888,6 +890,36 @@ function render0(){window.splashOff&&window.splashOff();
   $('#main').innerHTML=h;
   miniH(dia?String(dia.nombre||''):'',secs.length>1?(S0.titulo||''):'',dia&&!gate&&!(diaCerrado(dia)&&!diaOpen)?dia:null);
 }
+/* ----- rutina ajustada por la temporada (R.modCarga = {tid}): se muestra la base del mesociclo modificada según el tipo de semana ----- */
+const WDN=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const MOD_TXT={CARGA:'tu rutina base',CHOQUE:'una serie más y RIR −1 en lo principal',REGENERATIVO:'una serie menos, RIR +1 y sin saltos',INTRODUCTORIO:'una serie menos y RIR +1',TRANSICION:'solo movilidad, hombro y core'};
+const rirAdj=(t,d)=>String(t||'').replace(/RIR\s*(\d)(?:\s*[-–]\s*(\d))?/gi,(m,a,b)=>'RIR '+Math.min(5,Math.max(0,+a+d))+(b!=null?'-'+Math.min(5,Math.max(0,+b+d)):''));
+const esSalto=it=>/salto|cmj|box jump|drop|pliom|vallas|multisalto/i.test((it.nombre||'')+' '+(it.ej||''));
+const bloqueSuave=b=>/hombro|core|movilidad|activaci|entrada en calor|test|aux/i.test(b.nombre||'');
+const diaFijo=d=>d.fijo||/club/i.test(d.nombre||'');
+function semTemp(R){const T=(D.temporadas||[]).find(t=>t.id===R.modCarga.tid);if(!T||!T.inicio)return null;const i=Math.floor((today()-parse(T.inicio))/6048e5);const w=(T.semanas||[])[i];return w?{T,i,w}:null}
+/* días de partido de la semana (0 = lunes) */
+function mdSem(T,w){const o=[];(w.partidos||[]).forEach(p=>{if(p.dia)o.push((parse(p.dia).getDay()+6)%7)});if(!o.length&&/^FECHA/i.test(w.comp||''))o.push(T.partido==='Domingo'?6:5);return o}
+function modDia(d,tipo,md){if(diaFijo(d))return d;const wd=WDN.findIndex(n=>String(d.nombre||'').endsWith(n));
+  const md1=wd>=0&&md.includes(wd+1),md2=wd>=0&&md.some(m=>m<=4&&m===wd+2);
+  const t=md1&&tipo==='CHOQUE'?'CARGA':tipo;const bl=[];
+  for(const b0 of d.bloques||[]){const b={...b0,items:(b0.items||[]).map(i=>({...i}))};const n=parseInt(b.series,10),suave=bloqueSuave(b);let ns=n;
+    if(t==='TRANSICION'){if(!/hombro|core|movilidad|entrada en calor/i.test(b.nombre||''))continue;if(n)ns=Math.min(n,2)}
+    else if(t==='CHOQUE'){if(n&&!suave)ns=n+1;if(!suave)b.items.forEach(i=>i.notas=rirAdj(i.notas,-1))}
+    else if(t==='REGENERATIVO'){if(/activaci/i.test(b.nombre||'')){if(n)ns=1}else{b.items=b.items.filter(i=>!esSalto(i));if(n)ns=Math.max(1,n-1)}b.items.forEach(i=>i.notas=rirAdj(i.notas,1))}
+    else if(t==='INTRODUCTORIO'){if(n&&!suave)ns=Math.max(1,n-1);b.items.forEach(i=>i.notas=rirAdj(i.notas,1))}
+    if(md2&&n&&!suave)ns=Math.max(1,(ns||n)-1);
+    if(n&&ns!==n)b.series=String(ns);
+    if(b.items.length)bl.push(b)}
+  return {...d,bloques:bl,_md:md1?'víspera del partido: no se suma carga':md2?'dos días antes del partido: una serie menos':''}}
+const TEST_BL={uid:'tst-blq',nombre:'TEST',series:'1',items:[{uid:'tst-cmj',ej:'cmj',nombre:'CMJ',reps:'3 intentos',notas:'Pausa 60" · anotá la mejor altura'},{uid:'tst-hor',ej:'salto-horizontal-a-1-pie',nombre:'Salto horizontal a 1 pie',reps:'3+3 intentos',notas:'Anotá el mejor de cada pierna'},{uid:'tst-t',ej:'',nombre:'Prueba T (agilidad)',reps:'2 intentos',notas:'Pausa 2\' · anotá el mejor tiempo'}]};
+function aplicarMod(R){if(!R||!R.modCarga||!R.modCarga.tid)return R;const x=semTemp(R);if(!x)return R;const {T,i,w}=x;
+  const tipo=String(w.tipo||'CARGA').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const secs=R.secciones||[];
+  const s0=secs.find(s=>s.meso!=null&&s.meso!==''&&String(s.meso)===String(w.meso))||secs.find(s=>s.meso==null||s.meso==='')||secs[0];if(!s0)return R;
+  const md=mdSem(T,w);let dias=(s0.dias||[]).map(d=>modDia(d,tipo,md));
+  if(w.test){const k=dias.findIndex(d=>!diaFijo(d));if(k>=0)dias[k]={...dias[k],bloques:[TEST_BL,...dias[k].bloques.filter(b=>!/potencia/i.test(b.nombre||''))]}}
+  const sec={...s0,titulo:'Semana '+(i+1)+(s0.titulo?' · '+s0.titulo:''),dias};
+  return {...R,secciones:[sec],_mod:{i,tipo,txt:MOD_TXT[tipo]||'',test:!!w.test,comp:w.comp||''}}}
 /* actividades fuera de la rutina (agenda del club y partidos de la temporada) del día elegido: se anotan con minutos × esfuerzo */
 function extHoy(){const f=fSel(),wd=(parse(f).getDay()+6)%7,ag=D.entrenado.agenda||[],P=D.partidos||[],out=[];
   ag.filter(a=>a.wd===wd&&(a.tipo==='pelota'||a.tipo==='otro')).forEach((a,j)=>out.push({uid:'ext-'+a.tipo+(j?'-'+j:''),act:a.tipo,tit:ACT[a.tipo]+(a.hora?' · '+a.hora:'')}));
@@ -1149,8 +1181,8 @@ document.addEventListener('submit',async ev=>{
   D=data;D.videos=D.videos||{};
   /* puede haber dos rutinas activas: la propia y el plan del equipo (se elige arriba) */
   /* como mucho dos: la rutina propia más reciente y el plan del equipo más reciente; el selector aparece solo si están las dos */
-  {const todas=(Array.isArray(D.rutinas)&&D.rutinas.length?D.rutinas:(D.rutina?[D.rutina]:[]));D.rutinas=[todas.find(r=>!r.equipo),todas.find(r=>r.equipo)].filter(Boolean)}
-  {const sel=store.get('rutSel');D.rutina=D.rutinas.find(r=>r.id===sel)||D.rutina||D.rutinas[0]||null}
+  {const todas=(Array.isArray(D.rutinas)&&D.rutinas.length?D.rutinas:(D.rutina?[D.rutina]:[]));D.rutinas=[todas.find(r=>!r.equipo),todas.find(r=>r.equipo)].filter(Boolean).map(aplicarMod)}
+  {const sel=store.get('rutSel'),prev=D.rutina&&D.rutina.id;D.rutina=D.rutinas.find(r=>r.id===sel)||D.rutinas.find(r=>r.id===prev)||D.rutinas[0]||null}
   initRut();
   render();
 })();

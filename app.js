@@ -686,6 +686,7 @@ function renderSheet0(){
   if(openId==='__tlote'){const a=sheetArg||{};const q=(S.equipos||[]).find(x=>x._id===a.eq);if(!q){closeSheet();return}ov.innerHTML=shell('Tests · '+q.nombre,loteHTML(a));ov.querySelector('.sheet').classList.add('wide');bindLote(a);return}
   if(openId==='__tpnew'){const a=sheetArg||{};ov.innerHTML=shell('Nueva temporada',tpNewHTML(a));bindTpNew(a);return}
   if(openId==='__tpsem'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Semana '+(a.i+1),tpSemHTML(a));ov.querySelector('.sheet').classList.add('wide');bindTpSem(a);return}
+  if(openId==='__tpaj'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Ajustar carga',tpAjHTML(a));bindTpAj(a);return}
   if(openId==='__tptab'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Tabla de la temporada',tpTabHTML(a));ov.querySelector('.sheet').classList.add('wide');bindTpTab(a);return}
   if(openId==='__tpent'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Entregar al plantel',tpEntHTML(a));bindTpEnt(a);return}
   if(openId==='__prot'){const a=sheetArg||{};ov.innerHTML=shell('Protocolos de test',protFormHTML(a));ov.querySelector('.sheet').classList.add('wide');bindProt(a);return}
@@ -1907,7 +1908,9 @@ function editorHTML(){
     <div class="full plan-box"><b>Opciones del link del entrenado</b><p class="hint">Solo aparecen en esta rutina si las activás.</p>
       <label class="plan-on"><input type="checkbox" data-opt="controlCarga" ${R.controlCarga?'checked':''} ${ro?'disabled':''}> <span><b>Control de carga:</b> al marcar el día hecho, anota cuántos minutos duró y qué tan dura fue (1 a 10). También sale una fila para anotarlo en el PDF.</span></label>
       <label class="plan-on"><input type="checkbox" data-opt="bienestar" ${R.bienestar?'checked':''} ${ro?'disabled':''}> <span><b>Wellness obligatorio:</b> antes de ver la rutina responde 5 preguntas (sueño, energía, dolor, estrés y ánimo, de 1 a 5).</span></label>
-      <label class="plan-on"><input type="checkbox" data-opt="ajusteWellness" ${R.ajusteWellness?'checked':''} ${ro?'disabled':''}> <span><b>Ajustar cargas según el wellness:</b> moderado −5%, bajo −10% y una serie menos (ejercicios con %RM). En circuitos, más descanso o una vuelta menos. Activa también el wellness.</span></label></div>
+      <label class="plan-on"><input type="checkbox" data-opt="ajusteWellness" ${R.ajusteWellness?'checked':''} ${ro?'disabled':''}> <span><b>Ajustar cargas según el wellness:</b> moderado −5%, bajo −10% y una serie menos (ejercicios con %RM). En circuitos, más descanso o una vuelta menos. Activa también el wellness.</span></label>
+      ${isRut&&e?(()=>{const ts=eqDe(R.entrenadoId).flatMap(q=>(S.temps||[]).filter(t=>t.equipoId===q._id).map(t=>({t,q})));if(!ts.length&&!R.modCarga)return '';
+        return `<label class="plan-on"><span><b>Ajustar por la temporada:</b> cada semana el link toma la base (la sección de ese mesociclo, o la que no tiene mesociclo) y la ajusta al tipo de semana: choque +1 serie y RIR −1; regenerativo −1 serie, RIR +1 y sin saltos; introductorio −1 serie; transición solo movilidad, hombro y core. La víspera del partido no suma carga y los días con «club» en el nombre no se tocan.</span><select data-modc="1" ${ro?'disabled':''}><option value="">No ajustar</option>${ts.map(({t,q})=>`<option value="${esc(t._id)}" ${R.modCarga&&R.modCarga.tid===t._id?'selected':''}>${esc(q.nombre)} · ${esc(t.nombre||'temporada')}</option>`).join('')}</select></label>`})():''}</div>
     <div class="full plan-box"><b>Indicaciones para el entrenado</b><p class="hint">Aparecen arriba de todo en su link y en el PDF, como lista. Escribí una por renglón.</p>
       <textarea data-h="notas" rows="3" placeholder="Ej:&#10;Entrada en calor 10': movilidad de cadera y hombros&#10;Nada al fallo: cortá la serie si cae la velocidad" ${ro?'readonly':''}>${esc(R.notas||'')}</textarea>
       ${planHTML(R,e,ro)}</div>
@@ -1915,6 +1918,7 @@ function editorHTML(){
   <div class="chips">${R.secciones.map((x,i)=>`<button class="chip" type="button" data-sec="${i}" aria-pressed="${i===E.sec}">${esc(x.titulo||'Sección '+(i+1))}${x.posicion?' · '+esc(x.posicion):''}${fal.some(f=>f.si===i)?' <span class="dot-bad" title="Sin terminar"></span>':''}</button>`).join('')}${ro?'':'<button class="chip" type="button" data-act="addSec">+ Sección</button>'}</div>
   <div class="form card pad">
     <label>Título de la sección<input data-p="${P}" data-f="titulo" value="${esc(s.titulo||'')}" placeholder="Semana 1 y 3" ${ro?'readonly':''}></label>
+    ${R.modCarga?`<label>Mesociclo<input data-p="${P}" data-f="meso" value="${esc(s.meso??'')}" placeholder="Todos" inputmode="numeric" ${ro?'readonly':''}></label>`:''}
     <label>Posición (equipos)<select data-p="${P}" data-f="posicion" ${ro?'disabled':''}><option value="">Todas</option>${(S.cfg.posiciones||[]).map(x=>`<option ${keyN(x)===keyN(s.posicion)?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
     ${ro?'':`<div class="full actions"><button class="btn" type="button" data-act="dupSec">Duplicar sección</button><button class="btn" type="button" data-act="addDia">+ Día</button><button class="btn" type="button" data-act="clearSec">Vaciar sección</button>${R.secciones.length>1?'<button class="btn danger" type="button" data-act="delSec">Quitar sección</button>':''}</div>`}
   </div>
@@ -2073,6 +2077,7 @@ function bindEditor(){
   };
   ov.onchange=ev=>{
     const en=S.ents[R.entrenadoId];
+    if(ev.target.matches('[data-modc]')){const v=ev.target.value;if(v)R.modCarga={tid:v};else delete R.modCarga;E.dirty=true;rerenderEditor();return}
     if(ev.target.matches('[data-opt]')){const o=ev.target.dataset.opt;R[o]=ev.target.checked;if(o==='ajusteWellness'&&R[o])R.bienestar=true;if(o==='bienestar'&&!R[o])R.ajusteWellness=false;E.dirty=true;if(o==='ajusteWellness'||o==='bienestar')rerenderEditor();return}
     if(ev.target.matches('[data-planon]')){const nd=(R.secciones?.[0]?.dias||[]).length;R.distribucion=ev.target.checked?(rotacion(nd,Number(en?.estimulos)||nd,R.duracionSemanas)||Array.from({length:R.duracionSemanas||4},()=>Array.from({length:nd},(_,i)=>i))):null;E.dirty=true;rerenderEditor();return}
     const pl=ev.target.closest('[data-plan]');if(pl){const [w,d]=pl.dataset.plan.split(',').map(Number);const a=new Set(R.distribucion[w]);pl.checked?a.add(d):a.delete(d);R.distribucion[w]=[...a].sort((x,y)=>x-y);E.dirty=true;rerenderEditor();return}
@@ -2642,7 +2647,7 @@ function temporadaHTML(q){const t=tempDe(q._id);
   const cur=hoy!=null?W[hoy]:null;
   const fin=iso(tLun(t,W.length-1));
   return `<div class="card tp-card"><div class="pad tp-h"><div><b>Temporada ${esc(t.nombre||'')}</b> <button class="g-q" type="button" data-guia="temporada" aria-label="Ayuda sobre la temporada">?</button><p class="hint">${plural(W.length,'semana','semanas')} · del ${fmtD(t.inicio)} al ${fmtD(fin)} · partido el ${esc((t.partido||'Sábado').toLowerCase())}</p></div>
-    <div class="actions"><button class="btn pri" type="button" data-tpent="${esc(t._id)}">Entregar al plantel</button><button class="btn" type="button" data-tppdf="${esc(t._id)}">PDF del plantel</button><button class="btn" type="button" data-tptab="${esc(t._id)}">Editar tabla</button><button class="btn" type="button" data-tpcfg="${esc(t._id)}">Ajustes</button></div></div>
+    <div class="actions"><button class="btn pri" type="button" data-tpent="${esc(t._id)}">Entregar al plantel</button><button class="btn" type="button" data-tppdf="${esc(t._id)}">PDF del plantel</button><button class="btn" type="button" data-tpaj="${esc(t._id)}">Ajustar carga</button><button class="btn" type="button" data-tptab="${esc(t._id)}">Editar tabla</button><button class="btn" type="button" data-tpcfg="${esc(t._id)}">Ajustes</button></div></div>
     <div class="eq-kpis"><div><b>${hoy!=null?'S'+(hoy+1):'—'}</b><span>${cur?`${T_TIPOS[cur.tipo]||cur.tipo} ${esc(cur.rel)} · ${esc(tCap(cur.per))}`:days(today(),parse(t.inicio))<0?'empieza el '+fmtD(t.inicio):'temporada terminada'}</span></div>
       <div><b>${pf>=0?tCompL(W[pf].comp):'—'}</b><span>${pf>=0?(tRivs(W[pf]).length?esc(tRivs(W[pf]).map(p=>tRivTxt(p)+(p.dia?' ('+T_DS[parse(p.dia).getDay()]+' '+fmtShort(p.dia)+(p.hora?' '+p.hora:'')+')':'')).join(' y '))+' · semana '+(pf+1):'próxima fecha · semana '+(pf+1)+' ('+fmtShort(iso(tLun(t,pf)))+')'):'sin fechas por delante'}</span></div>
       <div><b>${pt>=0?'S'+(pt+1):'—'}</b><span>${pt>=0?'próximo test · '+fmtShort(iso(tLun(t,pt))):'sin tests por delante'}</span></div>
@@ -2804,11 +2809,43 @@ function bindTpCfg(a){const ov=$('#overlay');
     const t=(S.temps||[]).find(x=>x._id===a.tid);const {_id,...doc}=t;
     if(await write(()=>S.db.collection('temporadas').doc(a.tid).set((()=>{const nt={...doc,nombre:$('#tc-n').value.trim(),inicio:ini,partido:$('#tc-par').value,dias:$('#tc-dias').value,wdias:wdLeer($('#overlay'),'tc')};nt.ndias=nt.wdias.length;if($('#tc-ndr')&&$('#tc-ndr').checked){nt.mesoDias={};nt.mesoWd={}};nt.semanas=tAjustar(nt);return nt})()))){toast('Temporada actualizada');closeSheet()}}}
 
-document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-tpnew],[data-tpsem],[data-tptab],[data-tpcfg]');if(!b)return;const D=b.dataset;
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-tpnew],[data-tpsem],[data-tptab],[data-tpcfg],[data-tpaj]');if(!b)return;const D=b.dataset;
+  if(D.tpaj!=null){const t=(S.temps||[]).find(x=>x._id===D.tpaj);if(t){const h=tpHoy(t);openSheet('__tpaj','ver',{tid:t._id,de:h,a:h,tipo:'REGENERATIVO',rel:''})}return}
   if(D.tpnew!=null){openSheet('__tpnew','ver',{eq:D.tpnew});return}
   if(D.tpsem!=null){const[tid,i]=D.tpsem.split(':');const t=(S.temps||[]).find(x=>x._id===tid);if(t)openSheet('__tpsem','ver',semArg(t,+i));return}
   if(D.tptab!=null){const t=(S.temps||[]).find(x=>x._id===D.tptab);if(t)openSheet('__tptab','ver',{tid:t._id,W:JSON.parse(JSON.stringify(t.semanas))});return}
   if(D.tpcfg!=null){S.tcArm=null;openSheet('__tpcfg','ver',{tid:D.tpcfg});return}});
+/* ----- Ajustar carga: cambia el tipo de varias semanas con avisos; las rutinas «ajustadas por la temporada» lo toman solas ----- */
+const T_OLA=['CARGA','CARGA','CHOQUE','REGENERATIVO'];
+const T_EFECTO={CARGA:'la rutina base',CHOQUE:'+1 serie y RIR −1 en lo principal',REGENERATIVO:'−1 serie, RIR +1 y sin saltos',INTRODUCTORIO:'−1 serie y RIR +1',TRANSICION:'solo movilidad, hombro y core'};
+function tpHoy(t){const i=Math.floor((today()-parse(t.inicio))/6048e5);return Math.max(0,Math.min(t.semanas.length-1,i))}
+function tpAvisos(W){const out=[],cargas=k=>['CARGA','CHOQUE'].includes(W[k].tipo);
+  W.forEach((w,k)=>{if(k&&w.tipo==='CHOQUE'&&W[k-1].tipo==='CHOQUE')out.push(`S${k} y S${k+1}: dos semanas de choque seguidas.`);
+    if(w.tipo==='CHOQUE'&&(/DOBLE/i.test(w.comp||'')||(w.partidos||[]).length>1))out.push(`S${k+1}: choque en una semana con doble fecha.`);
+    if(w.tipo==='CHOQUE'&&w.test)out.push(`S${k+1}: choque en semana de test (los tests salen peor con fatiga).`)});
+  let run=0;W.forEach((w,k)=>{run=cargas(k)?run+1:0;if(run===4)out.push(`S${k-2} a S${k+1}: 4 semanas seguidas de carga o choque sin descarga; conviene una regenerativa.`)});
+  return out}
+function tpAjNuevo(t,a){const W=t.semanas.map(w=>({...w}));const de=Math.min(a.de,a.a),ha=Math.max(a.de,a.a);
+  for(let k=de;k<=ha;k++){W[k].tipo=a.tipo==='OLA'?T_OLA[(k-de)%4]:a.tipo;if(a.rel)W[k].rel=a.rel}return W}
+function tpAjHTML(a){const t=(S.temps||[]).find(x=>x._id===a.tid);const W=t.semanas,N=W.length;const nw=tpAjNuevo(t,a);
+  const opt=(v,sel)=>W.map((w,k)=>`<option value="${k}" ${k===v?'selected':''}>S${k+1} · ${fmtShort(iso(tLun(t,k)))} · ${esc(T_TIPOS[w.tipo]||w.tipo)}${/^FECHA/i.test(w.comp||'')?' · '+esc(tCompL(w.comp)):''}</option>`).join('');
+  const cambios=nw.map((w,k)=>({k,de:W[k],a:w})).filter(x=>x.de.tipo!==x.a.tipo||x.de.rel!==x.a.rel);
+  const av=tpAvisos(nw),avAntes=new Set(tpAvisos(W));
+  const ruts=S.rutinas.filter(r=>r.estado==='activa'&&r.modCarga&&r.modCarga.tid===t._id);
+  return `<div class="form">
+    <p class="hint full">Cambiá el tipo de una o varias semanas. Las rutinas marcadas «Ajustar por la temporada» se actualizan solas en el link del jugador: no hay que regenerar nada.</p>
+    <label>Desde<select id="aj-de">${opt(a.de)}</select></label><label>Hasta<select id="aj-a">${opt(a.a)}</select></label>
+    <label>Tipo<select id="aj-tipo">${Object.entries(T_TIPOS).map(([k,v])=>`<option value="${k}" ${a.tipo===k?'selected':''}>${v}</option>`).join('')}<option value="OLA" ${a.tipo==='OLA'?'selected':''}>Ola 3:1 (carga, carga, choque, regenerativo)</option></select></label>
+    <label>Relación de carga<select id="aj-rel"><option value="">Sin cambiar</option>${T_RELS.map(r=>`<option ${a.rel===r?'selected':''}>${r}</option>`).join('')}</select></label>
+    <div class="full plan-box"><b>Qué cambia</b>${cambios.length?`<ul class="aj-l">${cambios.map(x=>`<li><b>S${x.k+1}</b> · ${fmtShort(iso(tLun(t,x.k)))}: ${esc(T_TIPOS[x.de.tipo]||x.de.tipo)} ${esc(x.de.rel||'')} → <b>${esc(T_TIPOS[x.a.tipo]||x.a.tipo)} ${esc(x.a.rel||'')}</b> <span class="hint">(${esc(T_EFECTO[x.a.tipo]||'')})</span></li>`).join('')}</ul>`:'<p class="hint">Nada: esas semanas ya están así.</p>'}
+      <p class="hint">${ruts.length?'Se ajusta en: '+ruts.map(r=>esc(firstName(S.ents[r.entrenadoId]||{nombre:'?'})+' · '+(r.nombre||'rutina'))).join(', ')+'. La víspera del partido nunca suma carga y los días del club no se tocan.':'Ningún jugador tiene una rutina «Ajustar por la temporada» con esta temporada (se activa en el editor de la rutina).'}</p></div>
+    ${av.length?`<div class="full plan-box aj-av"><b>Avisos</b><ul>${av.map(x=>`<li${avAntes.has(x)?'':' class="nuevo"'}>${esc(x)}${avAntes.has(x)?'':' <b>(nuevo)</b>'}</li>`).join('')}</ul></div>`:''}
+    <div class="actions full"><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="button" id="aj-ok" ${cambios.length?'':'disabled'}>Aplicar ${cambios.length?plural(cambios.length,'semana','semanas'):''}</button></div></div>`}
+function bindTpAj(a){const ov=$('#overlay');
+  ov.onchange=ev=>{if(!ev.target.id||!ev.target.id.startsWith('aj-'))return;a.de=+$('#aj-de').value;a.a=+$('#aj-a').value;a.tipo=$('#aj-tipo').value;a.rel=$('#aj-rel').value;if(ev.target.id==='aj-de'&&a.a<a.de)a.a=a.de;renderSheet()};
+  ov.onclick=async ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){closeSheet();return}
+    if(ev.target.closest('#aj-ok')){const t=(S.temps||[]).find(x=>x._id===a.tid);if(!t)return;const {_id,...doc}=t;
+      if(await write(()=>S.db.collection('temporadas').doc(a.tid).set({...doc,semanas:tpAjNuevo(t,a)}))){toast('Carga ajustada');closeSheet()}}}}
 /* ---------- EQUIPO PRO · Etapas 3 y 4: dosis, entrega al plantel, fórmulas y control de carga ---------- */
 /* Biblioteca de métodos: cualidad (q), base de cálculo (b: vam | sprint | rm | none), dosis base (def), rango y para qué sirve */
 /* ---------- REFERENCIAS BIBLIOGRÁFICAS (APA 7) ---------- */

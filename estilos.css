@@ -940,3 +940,6 @@ td.g-ref{white-space:normal;min-width:140px}
 .ag-row select,.ag-row input{min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
 @media (max-width:560px){.ag-row{grid-template-columns:1fr 1fr 1fr}}
 .ag-bars .asis-bar{height:90px}
+
+.aj-l{margin:6px 0;padding-left:18px;font-size:13.5px}.aj-l li{margin:2px 0}
+.aj-av ul{margin:6px 0 0;padding-left:18px;color:var(--warn);font-size:13px;font-weight:600}.aj-av li.nuevo{color:var(--bad)}
