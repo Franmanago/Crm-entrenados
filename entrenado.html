@@ -743,12 +743,14 @@ function planSemanaHTML(S0,dist){
 const semIdx=()=>D.rutina&&D.rutina.fechaEntrega?Math.max(0,Math.floor((isoW(today())-isoW(parse(D.rutina.fechaEntrega)))/6048e5)):0;
 function diasVis(S0,dist){const nd=(S0.dias||[]).length;if(!nd)return [];let v;
   if(dist&&dist.length)v=dist.filter(i=>i<nd);
-  else{const est=Number(D.entrenado.estimulos)||nd;if(est>=nd)v=[...Array(nd).keys()];else{const w=semIdx();v=[...new Set(Array.from({length:est},(_,k)=>(w*est+k)%nd))]}}
+  else{const est=D.rutina&&(D.rutina.porDia||D.rutina.porSemana)?nd:Number(D.entrenado.estimulos)||nd;if(est>=nd)v=[...Array(nd).keys()];else{const w=semIdx();v=[...new Set(Array.from({length:est},(_,k)=>(w*est+k)%nd))]}}
   S0.dias.forEach((d,i)=>{if(hechoSemana(d.uid)&&!v.includes(i))v.push(i)});
   return v.sort((a,b)=>a-b)}
-const diaCorto=(d,i)=>{const nm=String(d?.nombre||'').trim(),m=nm.match(/^(d[ií]a\s*[^\s·\-–(]+)/i);return m?m[1].replace(/^d[ií]a/i,'Día'):'Día '+(i+1)};
+/* «Día 1…» si el nombre empieza así; si no, el nombre corto («Gym club · Mar», «Complementario · Lun») */
+const diaCorto=(d,i)=>{const nm=String(d?.nombre||'').trim(),m=nm.match(/^(d[ií]a\s*[^\s·\-–(]+)/i);if(m)return m[1].replace(/^d[ií]a/i,'Día');if(!nm)return 'Día '+(i+1);
+  return nm.replace(/gimnasio del club/i,'Gym club').replace(/\b(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)\b/g,w=>w.slice(0,3))};
 function semanaCardHTML(R,secs,S0,dist){
-  const ini=iso(isoW(today()));const vis=diasVis(S0,dist);const meta=dist&&dist.length?dist.length:Math.min(Number(D.entrenado.estimulos)||S0.dias.length||0,S0.dias.length||99);
+  const ini=iso(isoW(today()));const vis=diasVis(S0,dist);const meta=dist&&dist.length?dist.length:R.porDia||R.porSemana?S0.dias.length:Math.min(Number(D.entrenado.estimulos)||S0.dias.length||0,S0.dias.length||99);
   const hechos=[...new Set(asisRegs().filter(r=>r.fecha>=ini).map(r=>r.item+'|'+r.fecha))].length;const ok=meta&&hechos>=meta;
   const sel=secs.length>1?`<label class="sec-sel"><span class="sr">Semanas</span><select data-secsel="1">${secs.map((s,i)=>`<option value="${i}" ${i===secI?'selected':''}>${esc(s.titulo||'Sección '+(i+1))}</option>`).join('')}</select></label>`:'';
   const dias=vis.map(i=>{const d=S0.dias[i],f=hechoSemana(d.uid);

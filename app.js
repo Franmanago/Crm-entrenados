@@ -1852,7 +1852,10 @@ function impHTML(E,isRut,e){
 function newSeccion(n){return {uid:ruid(),titulo:'Semana 1',posicion:'',dias:Array.from({length:n||3},(_,i)=>newDia(i))}}
 function newDia(i){return {uid:ruid(),nombre:'Día '+(i+1),bloques:(S.cfg.bloques||['FUERZA 1']).map(b=>({uid:ruid(),nombre:b,series:'3',items:[newItem()]}))}}
 function newItem(){return {uid:ruid(),ej:'',nombre:'',reps:'',kg:'',pct:'',rm:'',notas:''}}
-function openEditor(col,id,data){S.edit={col,id,data:clone(data),sec:0,dirty:false};openSheet('__rut','edit')}
+function openEditor(col,id,data){S.edit={col,id,data:clone(data),sec:0,dirty:false,base:id?JSON.stringify(data):null};openSheet('__rut','edit')}
+/* ¿cambió el documento en la base desde que se abrió el editor? (otra pestaña, otro dispositivo o Claude) */
+function editorDesactualizado(E){if(!E.id||!E.base||E.col!=='rutinas')return false;const v=S.rutinas.find(x=>x._id===E.id);if(!v)return false;const {_id,...d}=v;
+  const norm=o=>JSON.stringify(o,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((a,kk)=>(a[kk]=x[kk],a),{}):x);return norm(d)!==norm(JSON.parse(E.base))}
 function editorHTML(){
   const E=S.edit,R=E.data,isRut=E.col==='rutinas',e=isRut?S.ents[R.entrenadoId]:null;
   R.secciones=R.secciones||[];if(!R.secciones.length)R.secciones.push(newSeccion(e?Number(e.estimulos)||3:3));
@@ -2084,12 +2087,14 @@ function bindEditor(){
 }
 async function saveEditor(silent){
   const E=S.edit,R=E.data;
+  if(editorDesactualizado(E)){if(silent){toast('No guardé: la rutina cambió desde que la abriste');return false}
+    if(!confirm('Esta rutina cambió desde que la abriste (en otro dispositivo o la actualizó Claude).\n\nAceptar: guardar tu versión y pisar esos cambios.\nCancelar: no guardar; cerrá y volvé a abrir la rutina para ver la versión nueva.'))return false}
   R.secciones.forEach(s=>s.dias.forEach(d=>d.bloques.forEach(b=>{b.items=b.items.filter(i=>!itemVacio(i))})));
   if(R.distribucion){planNorm(R,S.ents[R.entrenadoId]);if(!R.distribucion.some(w=>w.length))R.distribucion=null}
   let ok;
   if(E.id)ok=await write(()=>S.db.collection(E.col).doc(E.id).set(R));
   else{try{const ref=await S.db.collection(E.col).add(R);E.id=ref.id;ok=true}catch(err){toast('No se pudo guardar');ok=false}}
-  if(ok){E.dirty=false;if(!silent){const f=faltantes(R);toast(f.length?`Guardado. Faltan completar ${plural(f.length,'día','días')}`:'Guardado');rerenderEditor()}}
+  if(ok){E.dirty=false;E.base=JSON.stringify(R);if(!silent){const f=faltantes(R);toast(f.length?`Guardado. Faltan completar ${plural(f.length,'día','días')}`:'Guardado');rerenderEditor()}}
   return ok;
 }
 
