@@ -535,7 +535,7 @@ function initRut(){if(!D||!D.rutina)return;
     const sem=D.rutina.fechaEntrega?Math.floor((today()-parse(D.rutina.fechaEntrega))/6048e5):0;
     const dist=D.rutina.distribucion&&D.rutina.distribucion[sem%D.rutina.distribucion.length];
     const k=D.rutina.id+':'+sem;
-    if(store.get(sk('rut'))!==k){store.set(sk('rut'),k);secI=D.rutina.equipo?Math.max(0,Math.min(sem,(D.rutina.secciones||[]).length-1)):0;diaI=dist?dist[0]:0;if(D.rutina.equipo||D.rutina.porDia){const wd=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][(today().getDay()+6)%7],ds=((D.rutina.secciones||[])[secI]||{}).dias||[],ix=ds.findIndex(d=>String(d.nombre||'').endsWith(wd));if(ix>=0)diaI=ix}store.set(sk('sec'),secI);store.set(sk('dia'),diaI)}
+    if(store.get(sk('rut'))!==k){store.set(sk('rut'),k);secI=D.rutina.equipo||D.rutina.porSemana?Math.max(0,Math.min(sem,(D.rutina.secciones||[]).length-1)):0;diaI=dist?dist[0]:0;if(D.rutina.equipo||D.rutina.porDia){const wd=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][(today().getDay()+6)%7],ds=((D.rutina.secciones||[])[secI]||{}).dias||[],ix=ds.findIndex(d=>String(d.nombre||'').endsWith(wd));if(ix>=0)diaI=ix}store.set(sk('sec'),secI);store.set(sk('dia'),diaI)}
     else{secI=Number(store.get(sk('sec')))||0;diaI=Number(store.get(sk('dia')))||0}}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let D=null,sb=null,secI=0,diaI=0,open={},vista='rutina',progEj=null;
