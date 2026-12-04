@@ -454,14 +454,21 @@ async function liqGuardar(){const L=S.lq;liqLeerForm();if(!L.fecha){L.msg='Falta
   if(ok){toast('Liquidación de '+mesLbl(L.mes)+' guardada');closeSheet()}}
 function rendHTML(M){const R=S.rend;const c=cajaDe(M);
   const L=S.rends.filter(r=>r.mes===M).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+  const sel=R.sel||(R.sel=new Set(c.pend.map(p=>p._id)));const selM=c.pend.filter(p=>sel.has(p._id)).reduce((a,p)=>a+lvlDe(p),0);
+  const montoIni=R.monto!=null?R.monto:(c.pend.length?selM:(c.porRendir>0?Math.round(c.porRendir):''));
   return `<div class="liq-res"><div><span>${pct(1-pctFran('LEVEL'))} de lo cobrado en LEVEL</span><b>${money(c.aRendir)}</b></div><div><span>Rendido</span><b>${money(c.rendido)}</b></div><div><span>Por rendir</span><b class="${c.porRendir>0?'neg':''}">${money(c.porRendir)}</b></div></div>
-  ${L.length?`<div class="card"><ul class="alist">${L.map(r=>`<li><span class="nm">${fmtD(r.fecha)} · ${money(r.monto)} <span class="hint" style="display:inline">${r.forma==='transferencia'?'Transferencia':'Efectivo'}</span></span><button class="x-sm" type="button" data-rdel="${esc(r._id)}">${R.armed===r._id?'Confirmar':'Borrar'}</button></li>`).join('')}</ul></div>`:''}
+  <p class="hint" style="margin:8px 0">${rendCnt(c)}</p>
+  ${L.length?`<div class="card"><ul class="alist">${L.map(r=>`<li><span class="nm">${fmtD(r.fecha)} · ${money(r.monto)} <span class="hint" style="display:inline">${r.forma==='transferencia'?'Transferencia':'Efectivo'}${r.pagos?` · ${r.pagos.length} entrenado${r.pagos.length===1?'':'s'}`:''}</span></span><button class="x-sm" type="button" data-rdel="${esc(r._id)}">${R.armed===r._id?'Confirmar':'Borrar'}</button></li>`).join('')}</ul></div>`:''}
   <div class="form card pad" style="margin-top:12px"><div class="full"><b>Registrar rendición</b></div>
-    <label>Fecha<input id="rd-fecha" type="date" value="${esc(iso(today()))}"></label>
-    <label>Monto<input id="rd-monto" type="number" min="0" step="any" value="${c.porRendir>0?Math.round(c.porRendir):''}"></label>
+    ${c.pend.length?`<div class="full rchk"><div class="rchk-h"><span>Entrenados que incluye esta rendición (${sel.size} de ${c.pend.length})</span><button class="lnk-f" type="button" data-rall="${sel.size===c.pend.length?0:1}">${sel.size===c.pend.length?'Destildar todos':'Tildar todos'}</button></div>
+      ${c.pend.map(p=>`<label class="rchk-i"><input type="checkbox" data-rp="${esc(p._id)}" ${sel.has(p._id)?'checked':''}><span>${esc(p.nombre||'')}${p.mes&&p.mes!==M?` <span class="hint" style="display:inline">(cuota ${esc(mesLbl(p.mes).split(' ')[0].toLowerCase())})</span>`:''} <span class="hint" style="display:inline">· ${fmtShort(p.fecha)}</span></span><b>${money(lvlDe(p))}</b></label>`).join('')}</div>`:''}
+    <label>Fecha<input id="rd-fecha" type="date" value="${esc(R.fecha||iso(today()))}"></label>
+    <label>Monto<input id="rd-monto" type="number" min="0" step="any" value="${montoIni}"></label>
     <label>Forma<select id="rd-forma"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option></select></label>
     <label>Mes<input value="${mesLbl(M)}" readonly></label>
     <div class="full actions"><button class="btn pri" type="button" data-rsave="${M}">Guardar rendición</button><button class="btn" type="button" data-close>Cerrar</button></div></div>`}
+function lvlDe(p){return Math.round((Number(p.monto)||0)*(1-(p.pctFran??pctFran('LEVEL'))))}
+function rendCnt(c){return `<span class="rcnt"><b>${c.nTot}</b> a rendir · <b class="ok">${c.nRend}</b> rendidos · <b class="${c.pend.length?'neg':''}">${c.pend.length}</b> ${c.pend.length===1?'falta':'faltan'}</span>`}
 function cajaDe(M){
   const enM=f=>(f||'').slice(0,7)===M;
   const pm=S.pagos.filter(p=>enM(p.fecha));
@@ -470,15 +477,18 @@ function cajaDe(M){
   const L=sum(lev,p=>Number(p.monto)||0),Lf=sum(lev,p=>(Number(p.monto)||0)*(p.pctFran??pctFran('LEVEL'))),O=sum(onl,p=>Number(p.monto)||0),X=sum(otros,p=>Number(p.monto)||0),Xf=sum(otros,p=>(Number(p.monto)||0)*(p.pctFran??1));
   const liqs=S.liqs.filter(l=>enM(l.fecha)),Q=sum(liqs,l=>Number(l.monto)||0);
   const aRendir=L-Lf,rends=S.rends.filter(r=>r.mes===M),rendido=sum(rends,r=>Number(r.monto)||0);
+  const rSet=new Set();S.rends.forEach(r=>(r.pagos||[]).forEach(id=>rSet.add(id)));
+  const pend=lev.filter(p=>!rSet.has(p._id)).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||(a.nombre||'').localeCompare(b.nombre||''));
+  const nTot=lev.length,nRend=nTot-pend.length;
   const efe=sum(pm,p=>partes(p).ef)+sum(liqs.filter(l=>l.forma!=='transferencia'),l=>Number(l.monto)||0)-sum(rends.filter(r=>r.forma!=='transferencia'),r=>Number(r.monto)||0);
   const tra=sum(pm,p=>partes(p).tr+partes(p).nd)+sum(liqs.filter(l=>l.forma==='transferencia'),l=>Number(l.monto)||0)-sum(rends.filter(r=>r.forma==='transferencia'),r=>Number(r.monto)||0);
-  return {L,Lf,O,X,Xf,Q,liqs,aRendir,rendido,porRendir:Math.max(0,aRendir-rendido),entro:L+O+X+Q,disp:Lf+O+Xf+Q,saldo:L+O+X+Q-rendido,efe,tra};
+  return {L,Lf,O,X,Xf,Q,liqs,aRendir,rendido,porRendir:Math.max(0,aRendir-rendido),nTot,nRend,pend,entro:L+O+X+Q,disp:Lf+O+Xf+Q,saldo:L+O+X+Q-rendido,efe,tra};
 }
 function cajaHTML(M){const c=cajaDe(M);
   return `<div class="kpis">
     <div class="card kpi hl"><div class="lbl">Disponible real</div><div class="val">${money(c.disp)}</div><div class="sub">lo tuyo de lo que entró en ${mesLbl(M).split(' ')[0].toLowerCase()}</div></div>
     <div class="card kpi"><div class="lbl">Entró a tu cuenta</div><div class="val">${money(c.entro)}</div><div class="sub">efectivo + transferencias</div></div>
-    <div class="card kpi"><div class="lbl">Por rendir a LEVEL</div><div class="val" style="color:${c.porRendir>0?'var(--bad)':'inherit'}">${money(c.porRendir)}</div><div class="sub">de ${money(c.aRendir)} · rendiste ${money(c.rendido)}</div></div>
+    <div class="card kpi"><div class="lbl">Por rendir a LEVEL</div><div class="val" style="color:${c.porRendir>0?'var(--bad)':'inherit'}">${money(c.porRendir)}</div><div class="sub">de ${money(c.aRendir)} · rendiste ${money(c.rendido)}</div><div class="sub" style="margin-top:4px">${rendCnt(c)}</div></div>
   </div>
   <div class="grid2">
     <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Movimientos de ${mesLbl(M)}</th><th>Entró</th><th>Es tuyo</th></tr></thead><tbody>
@@ -491,7 +501,8 @@ function cajaHTML(M){const c=cajaDe(M);
       <p class="hint pad" style="padding-top:4px">${c.porRendir>0?`“Saldo en mano” incluye ${money(c.porRendir)} que todavía tenés que rendirle a LEVEL. `:''}En efectivo ${money(c.efe)} · por transferencia ${money(c.tra)}.</p></div>
     <div class="card pad"><div class="kpi" style="padding:0"><div class="lbl">LEVEL · rendición de ${mesLbl(M)}</div></div>
       <div class="split"><i style="width:${c.aRendir?Math.min(100,c.rendido/c.aRendir*100):0}%;background:var(--ok-fill,var(--ok))"></i><i style="width:${c.aRendir?100-Math.min(100,c.rendido/c.aRendir*100):0}%;background:var(--bad);opacity:.35"></i></div>
-      <div class="legend"><span>Rendido <b>${money(c.rendido)}</b></span><span>Por rendir <b>${money(c.porRendir)}</b></span></div>
+      <div class="legend"><span>Rendido <b>${money(c.rendido)}</b> (${c.nRend})</span><span>Por rendir <b>${money(c.porRendir)}</b> (${c.pend.length})</span></div>
+      ${c.pend.length?`<div class="rpend"><div class="lbl">Faltan rendir</div><ul>${c.pend.map(p=>`<li><span>${esc(p.nombre||'')}${p.mes&&p.mes!==M?` <span class="hint" style="display:inline">(cuota ${esc(mesLbl(p.mes).split(' ')[0].toLowerCase())})</span>`:''}</span><b>${money(lvlDe(p))}</b></li>`).join('')}</ul></div>`:c.nTot?`<p class="hint" style="margin-top:8px">✓ Rendiste a los ${c.nTot} entrenados del mes.</p>`:''}
       <div class="actions" style="margin-top:12px"><button class="btn pri" type="button" data-rend="${M}">+ Registrar rendición</button><button class="btn" type="button" data-liqnew="1">+ Liquidación CrossForce</button></div>
       <p class="hint" style="margin-top:8px">El ${pct(1-pctFran('LEVEL'))} de LEVEL se calcula sobre lo que cobraste en el mes. Las liquidaciones de CrossForce cuentan en el mes en que te pagan.</p></div>
   </div>`}
@@ -723,9 +734,15 @@ function renderSheet0(){
       if(k==='save'){await liqGuardar();return}
       if(k==='del'){if(!S.lq.armed){S.lq.armed=true;renderSheet();return}if(await write(()=>S.db.collection('liquidaciones').doc(S.lq.id).delete())){toast('Liquidación borrada');closeSheet()}}};return}
   if(openId==='__rend'){const M=sheetArg||curMes();S.rend=S.rend||{};ov.innerHTML=shell('Rendición a LEVEL · '+mesLbl(M),rendHTML(M));
-    ov.oninput=null;ov.onchange=null;
+    const rKeep=()=>{S.rend.fecha=$('#rd-fecha')?.value;const v=$('#rd-forma')?.value;if(v)S.rend.forma=v};
+    if(S.rend.forma&&$('#rd-forma'))$('#rd-forma').value=S.rend.forma;
+    ov.oninput=ev=>{if(ev.target.matches('#rd-monto'))S.rend.monto=ev.target.value};
+    ov.onchange=ev=>{const cb=ev.target.closest('[data-rp]');if(!cb)return;rKeep();const s=S.rend.sel;cb.checked?s.add(cb.dataset.rp):s.delete(cb.dataset.rp);S.rend.monto=null;renderSheet()};
     ov.onclick=async ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){closeSheet();return}
-      const sv=ev.target.closest('[data-rsave]');if(sv){const m=Number($('#rd-monto').value)||0,f=$('#rd-fecha').value;if(!m||!f){toast('Completá fecha y monto');return}if(await write(()=>S.db.collection('rendiciones').add({gym:'LEVEL',mes:M,fecha:f,monto:m,forma:$('#rd-forma').value,ts:Date.now()}))){toast('Rendición guardada');renderSheet()}return}
+      const ra=ev.target.closest('[data-rall]');if(ra){rKeep();const c=cajaDe(M);S.rend.sel=new Set(ra.dataset.rall==='1'?c.pend.map(p=>p._id):[]);S.rend.monto=null;renderSheet();return}
+      const sv=ev.target.closest('[data-rsave]');if(sv){const m=Number($('#rd-monto').value)||0,f=$('#rd-fecha').value;if(!m||!f){toast('Completá fecha y monto');return}
+        const ids=cajaDe(M).pend.filter(p=>S.rend.sel&&S.rend.sel.has(p._id)).map(p=>p._id);
+        if(await write(()=>S.db.collection('rendiciones').add({gym:'LEVEL',mes:M,fecha:f,monto:m,forma:$('#rd-forma').value,pagos:ids,ts:Date.now()}))){toast('Rendición guardada'+(ids.length?` · ${ids.length} entrenado${ids.length===1?'':'s'}`:''));S.rend={};renderSheet()}return}
       const dl=ev.target.closest('[data-rdel]');if(dl){if(S.rend.armed!==dl.dataset.rdel){S.rend.armed=dl.dataset.rdel;renderSheet();return}if(await write(()=>S.db.collection('rendiciones').doc(dl.dataset.rdel).delete())){S.rend.armed=null;toast('Rendición borrada');renderSheet()}}};return}
   if(openId==='__rv'){const r=S.rutinas.find(x=>x._id===sheetArg);if(!r){closeSheet();return}const e=S.ents[r.entrenadoId];
     ov.innerHTML=shell((e?firstName(e)+' · ':'')+(r.nombre||'Rutina'),`<div class="actions" style="margin-bottom:10px"><button class="btn" type="button" data-open="${esc(r.entrenadoId)}">← Volver a la ficha</button></div>`+rutVistaHTML(r,e));ov.querySelector('.sheet').classList.add('wide');

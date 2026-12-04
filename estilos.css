@@ -943,3 +943,19 @@ td.g-ref{white-space:normal;min-width:140px}
 
 .aj-l{margin:6px 0;padding-left:18px;font-size:13.5px}.aj-l li{margin:2px 0}
 .aj-av ul{margin:6px 0 0;padding-left:18px;color:var(--warn);font-size:13px;font-weight:600}.aj-av li.nuevo{color:var(--bad)}
+
+/* rendición a LEVEL: contador y entrenados pendientes */
+.rcnt{color:var(--muted)}
+.rcnt b{color:var(--ink);font-weight:600}
+.rcnt b.ok{color:var(--ok)}
+.rcnt b.neg{color:var(--bad)}
+.rpend{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.rpend .lbl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.rpend ul{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+.rpend li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;border-bottom:1px dashed var(--line)}
+.rpend li:last-child{border-bottom:0}
+.rchk{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:4px}
+.rchk-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted);padding-bottom:6px}
+.rchk-i{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:5px 0;font-size:14px;cursor:pointer}
+.rchk-i input{width:auto;margin:0;flex:none}
+.rchk-i span{flex:1;min-width:0}
