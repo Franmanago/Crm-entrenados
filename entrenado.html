@@ -407,6 +407,8 @@ details.why summary{min-height:32px}
 .wkc-bar{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden}.wkc-bar i{display:block;height:100%;background:var(--ok-fill);border-radius:9px}
 .sec-sel select{display:block;width:100%;max-width:100%;font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235A635E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:10px;padding:8px 34px 8px 12px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;-webkit-appearance:none;appearance:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sem-fin{display:flex;flex-direction:column;gap:2px;text-align:center;padding:12px 10px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--ok-line);font-size:14px;color:var(--muted)}.sem-fin b{color:var(--ok);font-size:15px}
+.dd-oc{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--muted)}.dd-oc .link{border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;min-height:32px}
 .dds{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
 .dd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;border:1.5px dashed var(--line);background:var(--surface);border-radius:12px;padding:8px 6px;min-height:54px;color:var(--muted)}
 .dd b{font-size:15px;color:var(--ink);line-height:1.15}
@@ -730,6 +732,9 @@ async function dato(tipo,clave,datos){
   const {data,error}=await sb.rpc('portal_dato',{p_token:token,p_rutina:D.rutina.id,p_tipo:tipo,p_clave:clave,p_fecha:fSel(),p_datos:datos});
   if(error)throw error;D.registros=(D.registros||[]).filter(r=>r.id!==data.id);if(!data.borrado)D.registros.push(data);
 }
+let verHechos=false;
+/* un día ya hecho esta semana se oculta (salvo el de la fecha que se está cargando); el lunes vuelven todos */
+const diaOculto=(S0,i)=>{const d=(S0.dias||[])[i];if(!d||verHechos)return false;const f=hechoSemana(d.uid);return !!f&&f!==fSel()};
 function hechoSemana(uid){const ini=iso(isoW(today()));return asisRegs().filter(r=>r.item==='asis:'+uid&&r.fecha>=ini).map(r=>r.fecha).sort()[0]||null}
 function planSemanaHTML(S0,dist){
   const ini=iso(isoW(today()));const meta=dist?dist.length:(Number(D.entrenado.estimulos)||0);if(!meta)return '';
@@ -754,11 +759,12 @@ function semanaCardHTML(R,secs,S0,dist){
   const ini=iso(isoW(today()));const vis=diasVis(S0,dist);const meta=dist&&dist.length?dist.length:R.porDia||R.porSemana?S0.dias.length:Math.min(Number(D.entrenado.estimulos)||S0.dias.length||0,S0.dias.length||99);
   const hechos=[...new Set(asisRegs().filter(r=>r.fecha>=ini).map(r=>r.item+'|'+r.fecha))].length;const ok=meta&&hechos>=meta;
   const sel=secs.length>1?`<label class="sec-sel"><span class="sr">Semanas</span><select data-secsel="1">${secs.map((s,i)=>`<option value="${i}" ${i===secI?'selected':''}>${esc(s.titulo||'Sección '+(i+1))}</option>`).join('')}</select></label>`:'';
-  const dias=vis.map(i=>{const d=S0.dias[i],f=hechoSemana(d.uid);
+  const ocu=vis.filter(i=>{const f=hechoSemana(S0.dias[i].uid);return f&&f!==fSel()}).length,vis2=vis.filter(i=>!diaOculto(S0,i));
+  const dias=vis2.map(i=>{const d=S0.dias[i],f=hechoSemana(d.uid);
     return `<button class="dd${f?' si':''}${i===diaI?' sel':''}" data-dia="${i}" aria-pressed="${i===diaI}"><b>${f?'✓ ':''}${esc(diaCorto(d,i))}</b>${f?`<small>${DIAS_N[parse(f).getDay()].slice(0,3)} ${fmt(f)}</small>`:''}</button>`}).join('');
   const mod=R._mod?`<div class="mod-s"><b>Semana ${R._mod.i+1} · ${esc(R._mod.tipo.charAt(0)+R._mod.tipo.slice(1).toLowerCase())}</b><span>${R._mod.tipo==='CARGA'?'Hacé tu rutina base.':'Tus días tienen '+esc(R._mod.txt)+'.'}${R._mod.test?' Esta semana hay test.':''} Lo del club no cambia.</span></div>`:'';
   return mod+`<div class="card pad wkc${ok?' ok':''}"><div class="wkc-h"><span>${ok?'<b>¡Semana completa!</b>':`Esta semana <b>${hechos} de ${meta||'?'}</b>`}</span>${sel}</div>
-    ${meta?`<div class="wkc-bar"><i style="width:${Math.min(100,hechos/meta*100)}%"></i></div>`:''}<div class="dds" style="grid-template-columns:repeat(${Math.min(4,Math.max(1,vis.length))},minmax(0,1fr))">${dias}</div>${hechoStripHTML(S0)}</div>`;
+    ${meta?`<div class="wkc-bar"><i style="width:${Math.min(100,hechos/meta*100)}%"></i></div>`:''}${vis2.length?`<div class="dds" style="grid-template-columns:repeat(${Math.min(4,Math.max(1,vis2.length))},minmax(0,1fr))">${dias}</div>`:`<div class="sem-fin"><b>✓ Hiciste todos tus días de esta semana</b><span>El lunes vuelven a aparecer para la semana nueva.</span></div>`}${ocu?`<div class="dd-oc"><span>${verHechos?'Mostrando también lo que ya hiciste':`${ocu} ${ocu===1?'día hecho oculto':'días hechos ocultos'} hasta el lunes`}</span><button type="button" class="link" data-verhechos="1">${verHechos?'Ocultar hechos':'Ver hechos'}</button></div>`:''}${hechoStripHTML(S0)}</div>`;
 }
 function hechoStripHTML(S0){const d=(S0.dias||[])[diaI];if(!d)return'';const f=hechoSemana(d.uid);if(!f)return'';
   const fl=DIAS_N[parse(f).getDay()].slice(0,3)+' '+fmt(f);
@@ -818,7 +824,7 @@ function render0(){window.splashOff&&window.splashOff();
   const S0=secs[secI]||{dias:[]};
   if(diaI>=S0.dias.length)diaI=0;
   const dist=R.distribucion&&R.distribucion[sem%R.distribucion.length];
-  {const v=diasVis(S0,dist);if(v.length&&!v.includes(diaI)){diaI=v.find(i=>!hechoSemana(S0.dias[i].uid))??v[0]}}
+  {const v=diasVis(S0,dist),vv=v.filter(i=>!diaOculto(S0,i));if(v.length&&!vv.includes(diaI)){diaI=vv.find(i=>!hechoSemana(S0.dias[i].uid))??vv[0]??-1}}
   const hoyDias=new Set(dist||[]);
   const dia=S0.dias[diaI];
   let h=vistaTabs();
@@ -834,7 +840,7 @@ function render0(){window.splashOff&&window.splashOff();
       h+=`<div class="strip bien-s ${est?'aj-'+est.k:''}"><span class="aj-dot" aria-hidden="true"></span><span>Wellness <b>${est?AJ[est.k].lbl.toLowerCase():'cargado'}</b>${aj?` · carga ${AJ[est.k].pct}%`:''}</span><button class="link" data-bopen="1">${bienOpen?'ocultar':'ver'}</button></div>`;
       if(bienOpen){h+=bienHTML();if(R.ajusteWellness&&est)h+=`<div class="card pad aj aj-${est.k}"><span class="aj-dot" aria-hidden="true"></span><div><b>Tu estado hoy: ${AJ[est.k].lbl}</b><span>${AJ[est.k].txt}</span>${est.k!=='verde'?'<small>Los kg ajustados ya están cargados en cada ejercicio.</small>':''}</div></div>`}}}
   h+=extHoyHTML();
-  if(!dia){h+='<div class="card msg"><p class="hint">Esta sección no tiene días cargados.</p></div>'}
+  if(!dia){if(!S0.dias.length)h+='<div class="card msg"><p class="hint">Esta sección no tiene días cargados.</p></div>'}
   else if(!gate&&diaCerrado(dia)&&!diaOpen){const its=(dia.bloques||[]).flatMap(itemsReales),n=its.filter(i=>regHoy(i.uid)).length;
     h+=`<section class="card dia-fin cerrado"><div class="df-h"><span class="ok-ic big" aria-hidden="true">✓</span><div><b>${esc(dia.nombre)} terminado</b><span>${esc(cuando())} · ${n} de ${its.length} ejercicios tildados</span></div></div>
       <div class="df-a"><button class="b-ed" data-dopen="1">Ver y editar ejercicios</button><button class="link" data-asis="${esc(dia.uid)}" data-off="1">Deshacer día</button></div></section>`;
@@ -971,6 +977,7 @@ document.addEventListener('click',ev=>{
   if(b=t.closest('[data-editc]')){editC[b.dataset.editc]=true;render();return}
   if(b=t.closest('[data-rsel]')){const r=D.rutinas.find(x=>x.id===b.dataset.rsel);if(r&&r!==D.rutina){D.rutina=r;store.set('rutSel',r.id);blOpen={};diaOpen=false;movOpen=false;initRut();render();window.scrollTo({top:0})}return}
   if(b=t.closest('[data-sec]')){secI=Number(b.dataset.sec);diaI=0;store.set(sk('sec'),secI);render();return}
+  if(b=t.closest('[data-verhechos]')){verHechos=!verHechos;render();return}
   if(b=t.closest('[data-dia]')){diaI=Number(b.dataset.dia);movOpen=false;diaOpen=false;blOpen={};store.set(sk('dia'),diaI);conTransicion(render);return}
   if(b=t.closest('[data-hmov]')){movOpen=true;render();return}
   if(b=t.closest('[data-hcancel]')){movOpen=false;render();return}
