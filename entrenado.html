@@ -490,6 +490,31 @@ body.mini-on .tmr-fab{display:none}
 .tst-b .tst-sh:first-child{margin-top:0}
   .mod-s{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft,#ECF5CC);font-size:13px}
   .ext-hoy{margin:10px 0}.ext-t{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+
+/* ===== Cartel de felicitaciones al terminar el día (B4) ===== */
+.fel-ov{position:fixed;inset:0;z-index:70;background:rgba(5,8,7,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));overflow-y:auto}
+.fel{position:relative;overflow:hidden;width:min(360px,100%);min-height:min(600px,calc(100vh - 150px));box-sizing:border-box;border-radius:24px;background:#0C0F0E;border:2px solid #C8F23A;color:#C8F23A;padding:30px 22px 20px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:16px;font-family:var(--body)}
+.fel>*:not(.fel-p){position:relative}
+.fel-f{font-size:12px;font-weight:700;letter-spacing:.14em;color:#F1F4EF;text-transform:uppercase}
+.fel h2{margin:0;max-width:100%;font-family:var(--display);font-weight:400;font-size:clamp(48px,17vw,72px);line-height:.92;padding-top:4px;color:#C8F23A;overflow-wrap:anywhere}
+.fel-m{margin:0;font-size:22px;line-height:1.25;font-weight:700;color:#F1F4EF}.fel-m span{display:block;font-size:19px;font-weight:500;margin-top:4px}
+.fel-b{width:230px;max-width:100%;display:flex;flex-direction:column;gap:6px}
+.fel-b span{padding:7px 12px;border-radius:999px;background:#C8F23A;color:#0C0F0E;font-size:13px;font-weight:700}
+.fel-n{margin-top:auto;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid #C8F23A;border-bottom:2px solid #C8F23A}
+.fel-n div{padding:10px 0 10px 10px}.fel-n div+div{border-left:2px solid #C8F23A}
+.fel-n b{display:block;font-family:var(--display);font-weight:400;font-size:36px;line-height:1}.fel-n span{font-size:12px;font-weight:700;color:#F1F4EF}
+.fel-pie{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:700;color:#F1F4EF}.fel-pie b{font-weight:900;font-size:22px;letter-spacing:-.04em}.fel-pie i{font-style:normal;color:#C8F23A}
+.fel-p{position:absolute;top:0;opacity:.8;animation:felCae linear infinite,felVai ease-in-out infinite}
+.fel-a{width:min(360px,100%);display:flex;gap:8px}
+.fel-a button{flex:1;min-height:50px;border-radius:12px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.fel-sh{border:0;background:#C8F23A;color:#0C0F0E;display:flex;align-items:center;justify-content:center;gap:8px}
+.fel-x{border:1px solid #2A322E;background:transparent;color:#F1F4EF}
+.fel-in{animation:felEnt .8s cubic-bezier(.2,.9,.3,1.2) .15s both}.fel-up{animation:felSub .6s ease-out both}
+@keyframes felCae{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(720px) rotate(540deg)}}
+@keyframes felVai{0%,100%{margin-left:0}50%{margin-left:18px}}
+@keyframes felEnt{0%{opacity:0;transform:scale(.6) translateY(20px)}70%{transform:scale(1.04)}100%{opacity:1;transform:none}}
+@keyframes felSub{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fel-p{display:none}.fel-in,.fel-up{animation:none}}
 </style>
 </head>
 <body>
@@ -1002,7 +1027,8 @@ async function logRpc(args){
 function marcarAsis(b){
   const uid=b.dataset.asis,off=b.dataset.off==='1';let d=null;for(const s2 of D.rutina.secciones||[])for(const x of s2.dias||[])if(x.uid===uid)d=x;
   if(off){optim('asis:'+uid,null);if(d)store.set(cerrKey(d),'');diaOpen=false}
-  else{if(!regHoy('asis:'+uid))optim('asis:'+uid,{nota:'Asistió',nombre:d?d.nombre:'',ej:''});if(d)store.set(cerrKey(d),'1');diaOpen=false;
+  else{const nuevo=!regHoy('asis:'+uid);if(nuevo)optim('asis:'+uid,{nota:'Asistió',nombre:d?d.nombre:'',ej:''});if(d)store.set(cerrKey(d),'1');diaOpen=false;
+    if(nuevo&&d&&!D.rutina.controlCarga)setTimeout(()=>mostrarFelic(d),120);
     setTimeout(()=>{const c=document.querySelector('.dia-fin');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},60)}
   render();
 }
@@ -1156,6 +1182,59 @@ const Timer=(()=>{
     el().hidden=false;document.body.classList.add('tmr-on');cfg()}
   return {abrir,dist};
 })();
+
+/* ===== Cartel de felicitaciones (B4) y post cuadrado para compartir ===== */
+let felic=null;
+function felicDatos(dia){if(!dia||!D.rutina)return null;
+  const bls=(dia.bloques||[]).filter(b=>itemsReales(b).some(i=>regHoy(i.uid))).map(b=>String(b.nombre||'Bloque'));
+  const its=(dia.bloques||[]).flatMap(itemsReales),n=its.filter(i=>regHoy(i.uid)).length;
+  const c=(regHoy('carga:'+dia.uid)||{}).datos||{};
+  const R=D.rutina,secs=R.secciones||[],sem=R.fechaEntrega?Math.floor((today()-parse(R.fechaEntrega))/6048e5):0,dist=R.distribucion&&R.distribucion[sem%R.distribucion.length],S0=secs[secI]||{dias:[]};
+  const meta=dist&&dist.length?dist.length:R.porDia||R.porSemana?S0.dias.length:Math.min(Number(D.entrenado.estimulos)||S0.dias.length||0,S0.dias.length||99);
+  const ini=iso(isoW(today())),hechos=[...new Set(asisRegs().filter(r=>r.fecha>=ini).map(r=>r.item+'|'+r.fecha))].length;
+  const corto=(String(dia.nombre||'').match(/^(d[ií]a\s*\d+)/i)||[])[1];const fd=parse(fSel());
+  return {titulo:corto?corto.replace(/^d[ií]a/i,'Día'):'Día',nombre:titleCase(D.entrenado.nombre).split(' ')[0],fecha:DIAS_N[fd.getDay()].toUpperCase()+' '+fmt(fSel())+' · SEMANA '+(Math.min(sem+1,R.duracionSemanas||sem+1)),
+    bloques:bls.length?bls:['Día registrado'],ej:n+'/'+its.length,min:c.min?c.min+"'":'—',rpe:c.rpe?c.rpe+'/10':'—',semana:meta?Math.min(hechos,meta)+' de '+meta+(meta===1?' día':' días')+' esta semana':''}}
+function felicHTML(F){const cols=['#C8F23A','#F1F4EF','#EDB15A','#7F77DD','#C8F23A','#FF6B5E'];
+  const pap=Array.from({length:22},(_,k)=>{const w=6+(k*5)%9,h=k%3===0?w:Math.round(w/2.2);return `<span class="fel-p" aria-hidden="true" style="left:${(k*37+11)%100}%;width:${w}px;height:${h}px;background:${cols[k%6]};border-radius:${k%3===0?'50%':'2px'};animation-duration:${(3.2+((k*7)%10)/4).toFixed(2)}s,${(1.6+(k%4)*.5).toFixed(1)}s;animation-delay:${(-((k*13)%40)/10).toFixed(2)}s,0s"></span>`}).join('');
+  return `<div class="fel-ov" role="dialog" aria-modal="true" aria-label="Felicitaciones"><div class="fel">${pap}
+    <div class="fel-in" style="display:flex;flex-direction:column;gap:14px"><span class="fel-f">${esc(F.fecha)}</span><h2>${esc(F.titulo)}<br>completado</h2></div>
+    <p class="fel-m fel-up" style="animation-delay:.7s">¡Felicitaciones, ${esc(F.nombre)}!<span>Cumpliste todo lo planificado para hoy.</span></p>
+    <div class="fel-b fel-up" style="animation-delay:1s">${F.bloques.map(b=>`<span>✓ ${esc(b)}</span>`).join('')}</div>
+    <div class="fel-n fel-up" style="animation-delay:1.3s"><div><b>${esc(F.ej)}</b><span>EJERCICIOS</span></div><div><b>${esc(F.min)}</b><span>MINUTOS</span></div><div><b>${esc(F.rpe)}</b><span>ESFUERZO</span></div></div>
+    <div class="fel-pie">${F.semana?`<span>${esc(F.semana)}</span>`:''}<b>entrená<i>.</i></b></div></div>
+    <div class="fel-a"><button type="button" class="fel-sh" data-felshare="1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Compartir</button><button type="button" class="fel-x" data-felclose="1">Cerrar</button></div></div>`}
+function mostrarFelic(dia){const F=felicDatos(dia);if(!F)return;felic=F;let o=document.getElementById('felic');if(!o){o=document.createElement('div');o.id='felic';document.body.appendChild(o)}o.innerHTML=felicHTML(F);document.body.style.overflow='hidden';const b=o.querySelector('[data-felshare]');b&&b.focus({preventScroll:true})}
+function cerrarFelic(){felic=null;const o=document.getElementById('felic');if(o)o.remove();document.body.style.overflow=''}
+/* imagen 1080×1080 del post cuadrado (bordes redondeados) */
+async function felicImagen(F){try{await Promise.all(['400 100px "Bebas Neue"','700 30px "DM Sans"','900 40px "DM Sans"'].map(f=>document.fonts&&document.fonts.load(f)))}catch(_){}
+  const S=1080,c=document.createElement('canvas');c.width=S;c.height=S;const x=c.getContext('2d');const L='#C8F23A',W='#F1F4EF',N='#0C0F0E';
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
+  rr(6,6,S-12,S-12,84);x.fillStyle=N;x.fill();x.lineWidth=6;x.strokeStyle=L;x.stroke();
+  [[970,60,36,18,30,'#EDB15A'],[900,120,20,20,0,W],[790,80,30,12,-40,'#7F77DD'],[985,190,24,12,65,'#FF6B5E']].forEach(([a,b,w,h,r,col])=>{x.save();x.translate(a,b);x.rotate(r*Math.PI/180);x.fillStyle=col;if(!r&&w===h){x.beginPath();x.arc(0,0,w/2,0,7);x.fill()}else x.fillRect(-w/2,-h/2,w,h);x.restore()});
+  const P=60,colR=S-P-250;x.textBaseline='alphabetic';
+  x.fillStyle=W;x.font='700 32px "DM Sans", sans-serif';x.fillText(F.fecha.split('').join(String.fromCharCode(8202)),P,P+50);
+  let fs=150;x.font='400 '+fs+'px "Bebas Neue", sans-serif';while(fs>70&&Math.max(x.measureText('completado').width,x.measureText(F.titulo).width)>S-2*P-60){fs-=6;x.font='400 '+fs+'px "Bebas Neue", sans-serif'}
+  x.fillStyle=L;x.fillText(F.titulo,P,P+60+fs*0.93);x.fillText('completado',P,P+60+fs*1.83);
+  x.fillStyle=W;x.font='700 44px "DM Sans", sans-serif';x.fillText('¡Felicitaciones, '+F.nombre+'!',P,P+415);
+  let y=P+450;x.font='700 34px "DM Sans", sans-serif';
+  F.bloques.slice(0,4).forEach(b=>{const t='✓ '+b,w=Math.min(colR-P-40,x.measureText(t).width+56);rr(P,y,Math.max(w,300),56,28);x.fillStyle=L;x.fill();x.fillStyle=N;let tt=t;while(x.measureText(tt).width>Math.max(w,300)-56&&tt.length>3)tt=tt.slice(0,-2)+'…';x.fillText(tt,P+28,y+40);y+=68});
+  x.fillStyle=L;x.fillRect(colR,P+460,5,S-P-130-(P+460));
+  [[F.ej,'EJERCICIOS'],[F.min,'MINUTOS'],[F.rpe,'ESFUERZO']].forEach(([v,l],k)=>{const yy=P+530+k*120;x.fillStyle=L;x.font='400 86px "Bebas Neue", sans-serif';let vv=v;while(x.measureText(vv).width>S-P-colR-50&&x.font.startsWith('400 '))x.font='400 '+(parseInt(x.font.slice(4))-6)+'px "Bebas Neue", sans-serif';x.fillText(vv,colR+36,yy);x.fillStyle=W;x.font='700 30px "DM Sans", sans-serif';x.fillText(l,colR+36,yy+40)});
+  x.fillStyle=L;x.fillRect(P,S-P-100,S-2*P,5);
+  x.fillStyle=W;x.font='700 34px "DM Sans", sans-serif';x.fillText(F.semana||'',P,S-P-30);
+  x.font='900 56px "DM Sans", sans-serif';const lw=x.measureText('entrená').width,dw=x.measureText('.').width;x.fillText('entrená',S-P-lw-dw,S-P-26);x.fillStyle=L;x.fillText('.',S-P-dw,S-P-26);
+  return await new Promise(ok=>c.toBlob(ok,'image/png'))}
+async function compartirFelic(btn){if(!felic)return;const t0=btn.innerHTML;btn.disabled=true;btn.textContent='Preparando la imagen…';
+  try{const blob=await felicImagen(felic);const file=new File([blob],'entrena-'+felic.titulo.replace(/\s+/g,'').toLowerCase()+'-completado.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:felic.titulo+' completado'})}catch(e){if(e&&e.name!=='AbortError')throw e}}
+    else{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);alertMsg('Imagen descargada: subila a tus redes')}}
+  catch(e){alertMsg('No se pudo preparar la imagen. Probá de nuevo.')}
+  btn.disabled=false;btn.innerHTML=t0}
+document.addEventListener('click',ev=>{const t=ev.target;if(!t.closest)return;let b;
+  if(b=t.closest('[data-felshare]')){compartirFelic(b);return}
+  if(t.closest('[data-felclose]')||t.classList.contains('fel-ov'))cerrarFelic()});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&felic)cerrarFelic()});
 function alertMsg(t){const m=document.createElement('div');m.className='aviso';m.textContent=t;document.body.appendChild(m);setTimeout(()=>m.remove(),2600)}
 document.addEventListener('submit',async ev=>{
   const fb=ev.target.closest('[data-bien]'),fc=ev.target.closest('[data-carga]');
@@ -1164,7 +1243,7 @@ document.addEventListener('submit',async ev=>{
       const est=bienEstado(datos,histBien(fSel()));datos.estado=est.k;datos.prom=est.m;if(est.base!=null)datos.base=est.base}
     else{datos={min:Math.round(Number(String(f.min.value).replace(',','.'))),rpe:Number(f.cansancio.value)};if(f.dataset.act)datos.act=f.dataset.act;if(!(datos.min>0&&datos.min<600)||!datos.rpe){ok.textContent='Completá minutos y esfuerzo';ok.style.color='var(--bad)';return}}
     ok.textContent='Guardando…';
-    try{await dato(fb?'bien':'carga',fb?'':fc.dataset.carga,datos);if(fb)editB=false;else editC[fc.dataset.carga]=false;render()}catch(e){ok.textContent=errTxt(e);ok.style.color='var(--bad)'}
+    const prim=fc&&!regHoy('carga:'+fc.dataset.carga);try{await dato(fb?'bien':'carga',fb?'':fc.dataset.carga,datos);if(fb)editB=false;else editC[fc.dataset.carga]=false;render();if(prim){const dd=diaDeUid(fc.dataset.carga);if(dd)mostrarFelic(dd)}}catch(e){ok.textContent=errTxt(e);ok.style.color='var(--bad)'}
     return}
   const f=ev.target.closest('[data-form]');if(!f)return;ev.preventDefault();
   const uid=f.dataset.form,btn=f.querySelector('.guardar'),ok=f.querySelector('[data-ok]');
