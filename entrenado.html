@@ -775,7 +775,8 @@ function progHTML(it,kHoy){if(!D.rutina)return '';const ps=progresion(it);if(!ps
   return `<div class="prog" aria-label="Progresión de ${esc(it.nombre)}"><span class="pg-t">Antes</span><div class="pg-row">${ps.map(x=>`<span class="pg"><b>${esc(x.lab)}</b>${x.kg||x.reps?`<span>${t(x.reps,x.kg)}</span>`:''}${x.hizo?`<small>${x.kg||x.reps?'hiciste ':''}${t(x.hizo.reps,x.hizo.kg)}</small>`:''}</span>`).join('')}<span class="pg hoy"><b>Hoy</b><span>${t(it.reps,kHoy)||'—'}</span>${dif}</span></div></div>`}
 const regsFor=uid=>(D.registros||[]).filter(r=>r.item===uid).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0));
 
-const rutSwitch=()=>D&&D.rutinas&&D.rutinas.length===2&&D.rutinas.some(r=>r.equipo)&&D.rutinas.some(r=>!r.equipo)?`<div class="rsw" role="group" aria-label="Qué rutina ver">${D.rutinas.map(r=>`<button type="button" data-rsel="${esc(r.id)}" aria-pressed="${r.id===D.rutina.id}">${r.equipo?'Plan del equipo':'Mi rutina personal'}</button>`).join('')}</div>`:'';
+const rutLbl=r=>!r.equipo?(D.rutinas.some(x=>x.equipo&&x.equipo.parte==='pista'&&!D.rutinas.some(y=>y.equipo&&y.equipo.parte==='gym'))?'Gimnasio':'Mi rutina personal'):r.equipo.parte==='pista'?'Pista':r.equipo.parte==='gym'?'Gimnasio del equipo':'Plan del equipo';
+const rutSwitch=()=>D&&D.rutinas&&D.rutinas.length>=2?`<div class="rsw" role="group" aria-label="Qué rutina ver">${D.rutinas.map(r=>`<button type="button" data-rsel="${esc(r.id)}" aria-pressed="${r.id===D.rutina.id}">${esc(rutLbl(r))}</button>`).join('')}</div>`:'';
 const vistaTabs=()=>rutSwitch()+`<div class="vistas" role="tablist"><button class="vista" data-vista="rutina" aria-pressed="${vista==='rutina'}">Mi rutina</button><button class="vista" data-vista="progreso" aria-pressed="${vista==='progreso'}">Mi progreso</button></div>`;
 const isoW=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 const asisRegs=()=>(D.registros||[]).filter(r=>String(r.item||'').startsWith('asis:'));
@@ -1523,7 +1524,9 @@ document.addEventListener('submit',async ev=>{
   D=data;D.videos=D.videos||{};
   /* puede haber dos rutinas activas: la propia y el plan del equipo (se elige arriba) */
   /* como mucho dos: la rutina propia más reciente y el plan del equipo más reciente; el selector aparece solo si están las dos */
-  {const todas=(Array.isArray(D.rutinas)&&D.rutinas.length?D.rutinas:(D.rutina?[D.rutina]:[]));D.rutinas=[todas.find(r=>!r.equipo),todas.find(r=>r.equipo)].filter(Boolean).map(aplicarMod)}
+  {const todas=(Array.isArray(D.rutinas)&&D.rutinas.length?D.rutinas:(D.rutina?[D.rutina]:[]));const eqP=p=>todas.find(r=>r.equipo&&(r.equipo.parte||'todo')===p);
+   /* la propia más reciente y, del equipo, la más reciente de cada parte: juntos, pista y gimnasio */
+   D.rutinas=[todas.find(r=>!r.equipo),eqP('todo'),eqP('pista'),eqP('gym')].filter(Boolean).map(aplicarMod)}
   {const sel=store.get('rutSel'),prev=D.rutina&&D.rutina.id;D.rutina=D.rutinas.find(r=>r.id===sel)||D.rutinas.find(r=>r.id===prev)||D.rutinas[0]||null}
   initRut();
   render();

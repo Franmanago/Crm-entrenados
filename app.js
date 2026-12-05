@@ -726,6 +726,7 @@ function renderSheet0(){
   if(openId==='__tpsem'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Semana '+(a.i+1),tpSemHTML(a));ov.querySelector('.sheet').classList.add('wide');bindTpSem(a);return}
   if(openId==='__tpaj'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Ajustar carga',tpAjHTML(a));bindTpAj(a);return}
   if(openId==='__tptab'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Tabla de la temporada',tpTabHTML(a));ov.querySelector('.sheet').classList.add('wide');bindTpTab(a);return}
+  if(openId==='__eqimp'){const a=sheetArg||{};if(!(S.equipos||[]).find(x=>x._id===a.eq)){closeSheet();return}ov.innerHTML=shell('Gimnasio del equipo con Claude',eqImpHTML(a));bindEqImp(a);return}
   if(openId==='__tpent'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Entregar al plantel',tpEntHTML(a));bindTpEnt(a);return}
   if(openId==='__prot'){const a=sheetArg||{};ov.innerHTML=shell('Protocolos de test',protFormHTML(a));ov.querySelector('.sheet').classList.add('wide');bindProt(a);return}
   if(openId==='__epform'){const a=sheetArg||{};ov.innerHTML=shell('Fórmulas de Equipo Pro',epFormHTML(a));ov.querySelector('.sheet').classList.add('wide');bindEpForm(a);return}
@@ -2593,7 +2594,7 @@ function renderEquipos(){
   const cell=(e,c)=>{const x=U[e.id][c.k];return x?`<td class="num">${nfx(x.v,c.d)}</td>`:'<td class="num muted">—</td>'};
   el.innerHTML=top+`${eqs.length>1?`<div class="chips eq-chips">${eqs.map(x=>`<button class="chip" type="button" data-eqsel="${esc(x._id)}" aria-pressed="${x._id===q._id}">${esc(x.nombre)}</button>`).join('')}</div>`:''}
   <div class="card"><div class="pad eq-head"><div><h3>${esc(q.nombre)}</h3><p class="hint">${esc([q.deporte,q.categoria].filter(Boolean).join(' · ')||'Equipo')} · ${plural(js.length,'jugador','jugadores')}</p></div>
-    <div class="actions"><button class="btn" type="button" data-eqedit="${esc(q._id)}">Editar equipo y plantel</button>${js.length?`<button class="btn pri" type="button" data-eqlote="${esc(q._id)}">Cargar tests del plantel</button>`:''}</div></div>
+    <div class="actions"><button class="btn" type="button" data-eqedit="${esc(q._id)}">Editar equipo y plantel</button>${js.length?`<button class="btn" type="button" data-eqia="${esc(q._id)}">Gimnasio con Claude</button>`:''}${js.length?`<button class="btn pri" type="button" data-eqlote="${esc(q._id)}">Cargar tests del plantel</button>`:''}</div></div>
     ${js.length?`<div class="eq-kpis"><div><b>${prom('vam')!=null?nfx(prom('vam'),2):'—'}</b><span>VAM media (m/s)</span></div><div><b>${prom('t30')!=null?nfx(prom('t30'),2):'—'}</b><span>30 m medio (s)</span></div><div><b>${prom('cmj')!=null?nfx(prom('cmj'),1):'—'}</b><span>CMJ medio (cm)</span></div><div><b>${sinTest+viejos}</b><span>${sinTest?plural(sinTest,'sin test','sin test'):'sin tests pendientes'}${viejos?` · ${viejos} con más de 8 semanas`:''}</span></div></div>
     <div class="tbl-wrap"><table class="eq-t"><thead><tr><th>Jugador</th><th>Posición</th><th>Último test</th>${TCAMPOS.filter(c=>c.k!=='peso').map(c=>`<th class="num">${c.l} <small>${c.u}</small></th>`).join('')}${mov.map(m=>`<th class="num">${esc(titleCase(m))} <small>kg</small></th>`).join('')}<th></th></tr></thead>
     <tbody>${js.map(e=>{const s=semanasDesde(U[e.id].fecha);return `<tr><td><button class="lnk" type="button" data-open="${esc(e.id)}">${esc(name(e))}</button></td><td>${esc(e.posicion||'—')}</td>
@@ -3132,20 +3133,30 @@ function epDsClick(a,ev){
   return false}
 
 /* ----- entregar al plantel: una rutina por jugador con sus tiempos y kilos ----- */
-function epRutina(t,q,e,a,b,opc){const P=epPerfil(e);const secs=[],dist=[];
+/* parte: 'todo' (pista + gimnasio), 'pista' (carrera y sprint) o 'gym' (fuerza). Los días de test van con la pista (o con el gimnasio si solo se entrega gimnasio) */
+const EP_PARTES={todo:'Pista y gimnasio juntos',sep:'Pista y gimnasio por separado',pista:'Solo pista (estímulos metabólicos)',gym:'Solo gimnasio'};
+const epParteLbl=p=>p==='pista'?'Pista':p==='gym'?'Gimnasio':'';
+const epSolapa=(x,y)=>(x||'todo')==='todo'||(y||'todo')==='todo'||x===y;
+function epRutina(t,q,e,a,b,opc){const P=epPerfil(e);const secs=[],dist=[];const parte=opc.parte||'todo',conRun=parte!=='gym',conStr=parte!=='pista',conTest=parte!=='gym'||!opc.sep;
   for(let i=a;i<=b;i++){const w=t.semanas[i];const dias=[];
     w.days.forEach((d,k)=>{const bl=[];
-      (d.run||[]).forEach(it=>{const L=EP_LIB[it.m]||{n:it.m},c=epRun(it,P);
+      /* entrega separada: si ese día es «solo test», el test va en la pista y el gimnasio no carga nada ese día */
+      if(!conTest&&w.test&&d.test&&(d.test.p||[]).length&&d.test.solo!==false)return;
+      (conRun?d.run||[]:[]).forEach(it=>{const L=EP_LIB[it.m]||{n:it.m},c=epRun(it,P);
         bl.push({uid:ruid(),nombre:(L.n||it.m).toUpperCase(),modo:'dist',series:String(it.s||1),...(it.s>1&&it.ps?{pausaSeries:String(it.ps)}:{}),
           items:[{uid:ruid(),nombre:L.n||it.m,metros:String(it.d),reps:String(it.r),...(c.falta?{}:{tiempo:epTRut(c.t)}),...(it.pr?{pausa:String(it.pr)}:{}),...(c.falta?{notas:`Al ${it.p} % de tu ${c.falta==='VAM'?'VAM':'test de sprint'}: falta tu test para calcular el tiempo.`}:c.cont&&isFinite(c.rit)?{notas:'Ritmo '+epT(c.rit)+' por km'}:{})}]})});
-      let cur=null;(d.str||[]).forEach(it=>{const L=EP_LIB[it.m]||{n:it.m};if(!cur||cur._m!==it.m||cur.series!==String(it.s)){cur={uid:ruid(),nombre:(L.n||it.m).toUpperCase(),series:String(it.s),items:[],_m:it.m};bl.push(cur)}
+      let cur=null;(conStr?d.str||[]:[]).forEach(it=>{const L=EP_LIB[it.m]||{n:it.m};if(!cur||cur._m!==it.m||cur.series!==String(it.s)){cur={uid:ruid(),nombre:(L.n||it.m).toUpperCase(),series:String(it.s),items:[],_m:it.m};bl.push(cur)}
         cur.items.push({uid:ruid(),nombre:titleCase(it.e),reps:String(it.r),...(L.b==='none'?{}:{pct:String(it.p),rm:it.e}),...(it.pr?{notas:'Pausa '+it.pr+(it.ps?' · entre ejercicios '+it.ps:'')}:{})})});
-      bl.forEach(x=>delete x._m);const tb=w.test&&d.test?protBloque(d,e):null;if(tb){if(d.test.solo!==false)bl.length=0;bl.unshift(tb)}
+      bl.forEach(x=>delete x._m);const tb=conTest&&w.test&&d.test?protBloque(d,e):null;if(tb){if(d.test.solo!==false)bl.length=0;bl.unshift(tb)}
       if(bl.length)dias.push({uid:ruid(),nombre:`Día ${dias.length+1}${tNumD(t,w)?'':' · '+T_DL[tWdW(t,w)[k]]}${tb?' · Test':''}`,bloques:bl})});
     secs.push({uid:ruid(),titulo:`Semana ${i+1} · ${T_TIPOS[w.tipo]||w.tipo} ${w.rel}${w.comp?' · '+tCompLong(w.comp):''}${tPartidos(t,i).map(p=>' · Partido '+tPtDia(p)+(p.hora?' '+p.hora:'')+(p.rival?' '+tRivTxt(p):'')).join('')}`,posicion:e.posicion||'',dias});dist.push(dias.map((_,j)=>j))}
-  return {entrenadoId:e.id,nombre:`${q.nombre} · ${a===b?'Semana '+(a+1):'Semanas '+(a+1)+' a '+(b+1)}`,estado:'activa',fechaEntrega:iso(tLun(t,a)),duracionSemanas:b-a+1,secciones:secs,distribucion:dist,
-    controlCarga:!!opc.carga,bienestar:!!opc.bien,equipo:{eq:q._id,tid:t._id,desde:a,hasta:b,ts:Date.now()},
-    notas:`Plan del equipo ${q.nombre}. Los tiempos se calcularon con tu VAM${P.vam?' ('+nfx(P.vam,2)+' m/s)':''} y tu test de sprint; los kilos, con tus marcas.`}}
+  const pl=epParteLbl(parte);
+  return {entrenadoId:e.id,nombre:`${q.nombre}${pl?' · '+pl:''} · ${a===b?'Semana '+(a+1):'Semanas '+(a+1)+' a '+(b+1)}`,estado:'activa',fechaEntrega:iso(tLun(t,a)),duracionSemanas:b-a+1,secciones:secs,distribucion:dist,
+    controlCarga:!!opc.carga,bienestar:!!opc.bien,equipo:{eq:q._id,tid:t._id,desde:a,hasta:b,ts:Date.now(),...(parte!=='todo'?{parte}:{})},
+    notas:parte==='pista'?`Pista del equipo ${q.nombre} (estímulos metabólicos y sprint). Los tiempos se calcularon con tu VAM${P.vam?' ('+nfx(P.vam,2)+' m/s)':''} y tu test de sprint.`
+      :parte==='gym'?`Gimnasio del equipo ${q.nombre}. Los kilos se calculan con tus marcas.`
+      :`Plan del equipo ${q.nombre}. Los tiempos se calcularon con tu VAM${P.vam?' ('+nfx(P.vam,2)+' m/s)':''} y tu test de sprint; los kilos, con tus marcas.`}}
+const epDiasCon=r=>(r.secciones||[]).reduce((n,s)=>n+(s.dias||[]).length,0);
 function tpEntHTML(a){const t=(S.temps||[]).find(x=>x._id===a.tid),q=(S.equipos||[]).find(x=>x._id===t.equipoId)||{};const js=(q.jugadores||[]).map(id=>S.ents[id]).filter(Boolean).sort((x,y)=>name(x).localeCompare(name(y)));
   const W=t.semanas;const sel=a.sel||js.map(e=>e.id);
   const opt=v=>W.map((w,i)=>`<option value="${i}" ${i===v?'selected':''}>Semana ${i+1} · ${fmtShort(iso(tLun(t,i)))} · ${T_TIPOS[w.tipo]||w.tipo}${epConDosis(w)?'':' (sin dosis)'}</option>`).join('');
@@ -3155,25 +3166,32 @@ function tpEntHTML(a){const t=(S.temps||[]).find(x=>x._id===a.tid),q=(S.equipos|
     <div class="form" style="margin-top:12px"><label>Desde<select id="te-a">${opt(a.a)}</select></label><label>Hasta<select id="te-b">${opt(a.b)}</select></label></div>
     ${sinD.length?`<p class="pill p-warn" style="margin-top:8px">Sin dosis: ${sinD.map(n=>'S'+n).join(', ')}. Esas semanas llegan vacías.</p>`:''}
     <fieldset class="tf-rm" style="margin-top:12px"><legend>Jugadores</legend><div class="eq-pick" style="max-height:220px">${js.map(e=>{const P=epPerfil(e),ac=rutDe(e.id).find(r=>r.estado==='activa');return `<label class="av-g"><input type="checkbox" data-tej="${esc(e.id)}" ${sel.includes(e.id)?'checked':''}> ${esc(name(e))} ${P.vam?'':'<span class="pill p-warn">sin VAM</span>'}</label>${ac&&!ac.equipo?`<select class="te-modo" data-tem="${esc(e.id)}" aria-label="Qué hacer con la rutina de ${esc(name(e))}"><option value="sumar" ${(a.modo||{})[e.id]!=='reemplazar'?'selected':''}>Sumar: ve su rutina y el plan</option><option value="reemplazar" ${(a.modo||{})[e.id]==='reemplazar'?'selected':''}>Reemplazar su rutina</option></select>`:''}`}).join('')||'<p class="hint">El equipo no tiene jugadores.</p>'}</div></fieldset>
+    <div class="form" style="margin-top:12px"><label class="full">Qué entregar<select id="te-parte">${Object.entries(EP_PARTES).map(([k,v])=>`<option value="${k}" ${(a.parte||'todo')===k?'selected':''}>${v}</option>`).join('')}</select></label>
+      <p class="hint full">${{todo:'Una sola rutina con carrera, sprint y fuerza en el mismo día.',sep:'Dos rutinas: «Pista» (carrera y sprint, con los días de test) y «Gimnasio» (fuerza). En su link el jugador elige cuál ver.',pista:'Solo carrera y sprint, con los días de test. El gimnasio lo podés mandar aparte (por ejemplo, la plantilla que armás con Claude).',gym:'Solo la fuerza de la temporada, con los días de test. La pista se manda aparte.'}[a.parte||'todo']} Si ya le entregaste esas semanas, se reemplaza solo la parte que elegís.</p></div>
     <div class="form" style="margin-top:10px"><label class="av-g"><input type="checkbox" id="te-carga" ${a.carga!==false?'checked':''}> Pedir minutos y esfuerzo (RPE) al terminar cada sesión</label><label class="av-g"><input type="checkbox" id="te-bien" ${a.bien!==false?'checked':''}> Pedir el bienestar antes de entrenar</label></div>
     ${prev?`<p class="hint" style="margin-top:8px">Ejemplo: ${esc(prev)}</p>`:''}
     <p class="hint" id="te-msg" role="alert"></p>
-    <div class="actions" style="margin-top:10px"><span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Entregar a ${plural(sel.length,'jugador','jugadores')}</button></div></form>`}
+    <div class="actions" style="margin-top:10px"><span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Entregar ${{pista:'pista ',gym:'gimnasio ',sep:'pista y gimnasio '}[a.parte]||''}a ${plural(sel.length,'jugador','jugadores')}</button></div></form>`}
 function bindTpEnt(a){const ov=$('#overlay');
-  const leer=()=>{a.a=Number($('#te-a').value);a.b=Number($('#te-b').value);a.sel=[...ov.querySelectorAll('[data-tej]:checked')].map(i=>i.dataset.tej);a.carga=$('#te-carga').checked;a.bien=$('#te-bien').checked;a.modo={...(a.modo||{})};ov.querySelectorAll('[data-tem]').forEach(x=>a.modo[x.dataset.tem]=x.value)};
+  const leer=()=>{a.a=Number($('#te-a').value);a.b=Number($('#te-b').value);a.sel=[...ov.querySelectorAll('[data-tej]:checked')].map(i=>i.dataset.tej);a.carga=$('#te-carga').checked;a.bien=$('#te-bien').checked;a.parte=$('#te-parte').value;a.modo={...(a.modo||{})};ov.querySelectorAll('[data-tem]').forEach(x=>a.modo[x.dataset.tem]=x.value)};
   ov.onclick=ev=>{if(ev.target===ov||ev.target.closest('[data-close]'))closeSheet()};
-  ov.onchange=ev=>{if(ev.target.matches('#te-a,#te-b,[data-tej]')){leer();if(a.b<a.a)a.b=a.a;renderSheet()}else if(ev.target.matches('[data-tem]'))leer()};
+  ov.onchange=ev=>{if(ev.target.matches('#te-a,#te-b,#te-parte,[data-tej]')){leer();if(a.b<a.a)a.b=a.a;renderSheet()}else if(ev.target.matches('[data-tem]'))leer()};
   $('#tef').onsubmit=async ev=>{ev.preventDefault();leer();const msg=$('#te-msg');if(!a.sel.length){msg.textContent='Elegí al menos un jugador.';return}if(a.b<a.a){msg.textContent='«Hasta» no puede ser antes que «Desde».';return}
     const t=(S.temps||[]).find(x=>x._id===a.tid),q=(S.equipos||[]).find(x=>x._id===t.equipoId),hoy=iso(today());let n=0;
     const btn=ev.submitter;if(btn){btn.disabled=true;btn.textContent='Entregando…'}
-    for(const id of a.sel){const e=S.ents[id];if(!e)continue;const doc=epRutina(t,q,e,a.a,a.b,{carga:a.carga,bien:a.bien});
-      const prev=rutDe(id).find(r=>r.equipo&&r.equipo.tid===t._id&&r.equipo.desde===a.a);
-      /* el plan anterior de este equipo siempre se cierra; la rutina propia del jugador solo si elegiste «Reemplazar» */
+    const partes=(a.parte||'todo')==='sep'?['pista','gym']:[a.parte||'todo'];let vac=0;
+    for(const id of a.sel){const e=S.ents[id];if(!e)continue;let okJ=false;
+      /* la rutina propia del jugador solo se cierra si elegiste «Reemplazar» */
       const reemplazar=(a.modo||{})[id]==='reemplazar';
-      for(const r of rutDe(id).filter(r=>r.estado==='activa'&&r!==prev&&(r.equipo?r.equipo.eq===q._id:reemplazar)))await write(()=>S.db.collection('rutinas').doc(r._id).update({estado:'finalizada',fechaFin:hoy}));
-      const ok=prev?await write(()=>S.db.collection('rutinas').doc(prev._id).set(doc)):await write(()=>S.db.collection('rutinas').add(doc));
-      if(ok){n++;await ensureToken(e);await write(()=>S.db.collection('entrenados').doc(id).update({ultRutina:hoy,modalidad:'Periodizada'}));await addHist(id,'Rutina',`Plan del equipo ${q.nombre}: ${doc.nombre.split(' · ')[1]}`)}}
-    toast(plural(n,'rutina entregada','rutinas entregadas'));closeSheet()}}
+      if(reemplazar)for(const r of rutDe(id).filter(r=>r.estado==='activa'&&!r.equipo))await write(()=>S.db.collection('rutinas').doc(r._id).update({estado:'finalizada',fechaFin:hoy}));
+      for(const parte of partes){const doc=epRutina(t,q,e,a.a,a.b,{carga:a.carga,bien:a.bien,parte,sep:partes.length>1});if(!epDiasCon(doc)){vac++;continue}
+        const prev=rutDe(id).find(r=>r.equipo&&r.equipo.tid===t._id&&r.equipo.desde===a.a&&(r.equipo.parte||'todo')===parte);
+        /* del plan anterior de este equipo se cierra solo lo que se pisa con esta parte (juntos pisa todo; pista no toca el gimnasio) */
+        for(const r of rutDe(id).filter(r=>r.estado==='activa'&&r!==prev&&r.equipo&&r.equipo.eq===q._id&&epSolapa(r.equipo.parte,parte)))await write(()=>S.db.collection('rutinas').doc(r._id).update({estado:'finalizada',fechaFin:hoy}));
+        const ok=prev?await write(()=>S.db.collection('rutinas').doc(prev._id).set(doc)):await write(()=>S.db.collection('rutinas').add(doc));
+        if(ok){n++;okJ=true;await addHist(id,'Rutina',`Plan del equipo ${q.nombre}: ${doc.nombre.split(' · ').slice(1).join(' · ')}`)}}
+      if(okJ){await ensureToken(e);await write(()=>S.db.collection('entrenados').doc(id).update({ultRutina:hoy,modalidad:'Periodizada'}))}}
+    toast(plural(n,'rutina entregada','rutinas entregadas')+(vac?` · ${vac} sin días (esa parte no tiene dosis en esas semanas)`:''));closeSheet()}}
 /* PDF de las rutinas del plantel que vienen de esta temporada */
 function epPDFs(tid){const rs=S.rutinas.filter(r=>r.estado==='activa'&&r.equipo&&r.equipo.tid===tid&&S.ents[r.entrenadoId]);if(!rs.length){toast('Todavía no entregaste semanas al plantel');return}
   const files=rs.map(pdfDe);if(files.length===1){RutinaPDF.download(files[0].data,files[0].name,'application/pdf');toast('PDF descargado');return}
@@ -3230,6 +3248,30 @@ function bindEpForm(a){const ov=$('#overlay');
       if(a.r.fails&&!(ack&&ack.checked)){toast('Confirmá que querés aplicarla aunque no coincida');return}
       if(await guardar(a.k,a.x,why,a.r.fails)){toast('Fórmula actualizada');a.k=null;a.r=null;renderSheet()}return}
     const o=ev.target.closest('[data-fo]');if(o){if(await guardar(o.dataset.fo,EP_FDEF[o.dataset.fo].expr,'Vuelta a la fórmula original',0)){toast('Fórmula original restaurada');renderSheet()}}}}
+/* ----- rutina de gimnasio del equipo con Claude: 1) copiar el pedido (jugadores + temporada) 2) pegar la respuesta → plantilla → asignar ----- */
+function tCtxTxt(t){if(!t)return '';const W=t.semanas||[];let h=tSemHoy(t);if(h==null)h=days(today(),parse(t.inicio))<0?0:W.length;if(h>=W.length)return 'La temporada cargada ya terminó.';
+  const L=[`Temporada ${t.nombre||''}: semana ${h+1} de ${W.length}, partido el ${String(t.partido||'Sábado').toLowerCase()}.`];
+  for(let i=h;i<Math.min(W.length,h+6);i++){const w=W[i],pt=tPartidos(t,i);
+    L.push(`- Semana ${i+1} (lunes ${fmtShort(iso(tLun(t,i)))}): ${tCap(String(w.per||'').toLowerCase())} · meso ${w.meso} · ${T_TIPOS[w.tipo]||w.tipo} ${w.rel} · ${tCompLong(w.comp)}${w.test?' · semana de test':''} · días: ${tWdTxt(tWdW(t,w))}${pt.length?' · partido '+pt.map(p=>tPtDia(p)+(p.rival?' '+tRivTxt(p):'')).join(', '):''}${epConDosis(w)?' · con carrera/sprint en la app':''}`)}
+  L.push('La pista (carrera y sprint) se entrega aparte desde la temporada: armá solo el gimnasio y ubicá la sesión más exigente lejos del partido.');return L.join('\n')}
+function eqImpHTML(a){const q=(S.equipos||[]).find(x=>x._id===a.eq)||{};
+  return `<form id="eif" class="form pad"><p class="hint full"><b>1.</b> Copiá el pedido y pegalo en el proyecto de Claude. <b>2.</b> Pegá acá el bloque que te devuelve. Se guarda como plantilla de equipo y se abre «Asignar» con el plantel de ${esc(q.nombre||'el equipo')} ya elegido: a cada uno le llega su posición y sus días.</p>
+    <div class="full actions"><button class="btn" type="button" data-eicopy>1. Copiar pedido para Claude</button></div>
+    <label class="full">2. Respuesta de Claude<textarea id="ei-txt" rows="8" placeholder="Pegá acá todo el bloque de código que te dio Claude">${esc(a.txt||'')}</textarea></label>
+    <p class="hint full" id="ei-msg" role="alert">${esc(a.err||'')}</p>
+    <div class="full actions"><span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Crear plantilla y asignar</button></div></form>`}
+function bindEqImp(a){const ov=$('#overlay');const q=(S.equipos||[]).find(x=>x._id===a.eq);
+  ov.onclick=ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){closeSheet();return}
+    if(ev.target.closest('[data-eicopy]')){a.txt=$('#ei-txt').value;if(!window.IQ){toast('Recargá la app para usar esta opción');return}const t=tempDe(q._id);
+      window.IQ.abrir({jugadores:q.jugadores||[],titulo:q.nombre,extra:tCtxTxt(t),ctx:`Rutina de gimnasio del equipo ${q.nombre} para las próximas semanas, siguiendo la temporada.`})}};
+  $('#eif').onsubmit=async ev=>{ev.preventDefault();const txt=$('#ei-txt').value;a.txt=txt;
+    const R={nombre:'Gimnasio · '+(q.nombre||'Equipo'),tipo:'equipo',duracionSemanas:4,notas:'',secciones:[]};
+    try{iaImportar(txt,R)}catch(x){a.err=x.message;renderSheet();return}
+    R.tipo='equipo';R.equipoId=q._id;R.creada=Date.now();const ref=S.db.collection('plantillas').doc();
+    if(!await write(()=>ref.set(R)))return;S.plantillas[ref.id]=R;
+    const sel=new Set((q.jugadores||[]).filter(id=>S.ents[id]&&isAct(S.ents[id])));
+    toast('Plantilla «'+R.nombre+'» guardada');openSheet('__asig','edit',{pid:ref.id,sel,nom:R.nombre})}}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-eqia]');if(!b)return;openSheet('__eqimp','ver',{eq:b.dataset.eqia})});
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-tpent],[data-tppdf],[data-epform],[data-protos]');if(!b)return;const D=b.dataset;
   if(D.protos!=null){openSheet('__prot','ver',{});return}
   if(D.tpent!=null){const t=(S.temps||[]).find(x=>x._id===D.tpent);if(!t)return;const h=tSemHoy(t);let a0=h??0;if(days(today(),parse(t.inicio))<0)a0=0;const m=t.semanas[a0].meso;let b0=a0;while(b0+1<t.semanas.length&&t.semanas[b0+1].meso===m)b0++;openSheet('__tpent','ver',{tid:t._id,a:a0,b:b0});return}

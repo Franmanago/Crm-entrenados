@@ -43,9 +43,10 @@
       rmDefs:Array.isArray(cfg.rmDefs)?cfg.rmDefs:[]};
     D.items={};D.rutinas.forEach(r=>(r.secciones||[]).forEach(s=>(s.dias||[]).forEach(d=>(d.bloques||[]).forEach(b=>(b.items||[]).forEach(i=>{if(i.uid)D.items[i.uid]=i.nombre})))));
   }
-  const rutDe=id=>D.rutinas.filter(r=>r.entrenadoId===id);
+  /* base para el gimnasio: no sirve la rutina de pista del equipo; entre activas, primero la propia */
+  const rutDe=id=>D.rutinas.filter(r=>r.entrenadoId===id&&!(r.equipo&&r.equipo.parte==='pista'));
   const ultimaDe=id=>{const R=rutDe(id);
-    return R.filter(r=>r.estado==='activa').sort((a,b)=>(b.fechaEntrega||'').localeCompare(a.fechaEntrega||''))[0]
+    return R.filter(r=>r.estado==='activa').sort((a,b)=>(!!a.equipo-!!b.equipo)||(b.fechaEntrega||'').localeCompare(a.fechaEntrega||''))[0]
       ||R.filter(r=>r.estado==='finalizada').sort((a,b)=>(b.fechaFin||'').localeCompare(a.fechaFin||''))[0]
       ||R.filter(r=>r.estado==='cola').sort((a,b)=>(b.fechaSugerida||'').localeCompare(a.fechaSugerida||''))[0]||null};
   function rmValue(e,mov,depth=0){if(!e||!mov||depth>5)return null;const v=Number((e.rm||{})[mov]);if(v>0)return v;
@@ -101,6 +102,7 @@
     L.push(`Grupo: ${anon(A.g)||'—'} · Fecha: ${hoy} · ${plural(ents.length,'jugador','jugadores')}`);
     L.push('Posiciones válidas (en "posicion" usá estos nombres exactos): '+D.posiciones.join(', '));
     L.push('','CONTEXTO: '+(anon(A.ctx).replace(/\s+/g,' ').trim()||'—'));
+    if(A.extra)L.push('',anon(A.extra));
     const ps=A.partidos.filter(Boolean).sort();
     if(ps.length)L.push('Partidos: '+ps.map((f,i)=>{const n=days(f,hoy);return `${i+1}) ${f} (${n>0?'en '+n+' días':n===0?'hoy':'hace '+(-n)+' días'})`}).join(' · '));
     if(String(A.dias||'').trim())L.push('Días de entrenamiento del equipo: '+anon(A.dias).trim());
@@ -178,14 +180,15 @@
     ov.innerHTML=`<div class="sheet wide" role="dialog" aria-modal="true" aria-label="Copiar equipo para Claude"><div class="sheet-h"><h3>Copiar equipo para Claude</h3><button class="x" type="button" data-iq="close" aria-label="Cerrar">×</button></div><div class="sheet-b">${D?html():'<div class="empty">Cargando…</div>'}</div></div>`;
     ov.hidden=false;ov.style.display='';document.body.style.overflow='hidden';const n=ov.querySelector('.sheet');if(n)n.scrollTop=st;const l=ov.querySelector('.iq-list');if(l)l.scrollTop=ls}
   function cerrar(){const ov=$('#iq-ov');if(!ov)return;ov.hidden=true;ov.style.display='none';ov.innerHTML='';if($('#overlay')?.hidden!==false)document.body.style.overflow=''}
-  async function abrir(pid){
-    const p=prefs();A={base:pid?'p:'+pid:(p.base||'act'),g:'',sel:new Set(),q:'',ctx:p.ctx??CTX_DEF,partidos:Array.isArray(p.partidos)&&p.partidos.length?p.partidos:['',''],sem:p.sem||2,dias:p.dias||''};
+  async function abrir(pid,op){op=op||{};
+    const p=prefs();A={extra:op.extra||'',fijo:!!op.jugadores,base:pid?'p:'+pid:(p.base||'act'),g:'',sel:new Set(),q:'',ctx:p.ctx??CTX_DEF,partidos:Array.isArray(p.partidos)&&p.partidos.length?p.partidos:['',''],sem:p.sem||2,dias:p.dias||''};
     D=null;render();
     try{await cargar()}catch(x){console.error(x);cerrar();toast('No se pudieron leer los datos. Probá de nuevo.');return}
     if(A.base.startsWith('p:')&&!D.plantillas[A.base.slice(2)])A.base='act';
     const grupos=[...new Set(Object.values(D.ents).filter(isAct).map(e=>e.grupo).filter(Boolean))];
     A.g=p.g&&grupos.includes(p.g)?p.g:(grupos.find(g=>/hand|afalp/i.test(g))||'');
-    if(A.g)Object.values(D.ents).filter(e=>isAct(e)&&e.grupo===A.g).forEach(e=>A.sel.add(e.id));
+    if(op.jugadores){A.g='';op.jugadores.filter(id=>D.ents[id]&&isAct(D.ents[id])).forEach(id=>A.sel.add(id));if(op.ctx&&!p.ctx)A.ctx=op.ctx}
+    else if(A.g)Object.values(D.ents).filter(e=>isAct(e)&&e.grupo===A.g).forEach(e=>A.sel.add(e.id));
     render();
   }
 
@@ -196,6 +199,7 @@
     const as=v.querySelector('.btn.pri[data-asignar=""]');if(as&&!as.parentElement.querySelector('[data-iqopen]'))as.after(mk('Copiar equipo para Claude'));
     v.querySelectorAll('[data-editplant]').forEach(x=>{const wrap=x.parentElement;if(wrap&&!wrap.querySelector('[data-iqopen]'))x.before(mk('Para Claude',x.dataset.editplant,true))})}
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-iqopen]');if(!b)return;ev.preventDefault();ev.stopPropagation();abrir(b.dataset.iqopen)},true);
+  window.IQ={abrir:(op)=>abrir('',op||{})};
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#iq-ov')&&!$('#iq-ov').hidden)cerrar()});
   const v=$('#v-rutinas');if(v){new MutationObserver(inyectar).observe(v,{childList:true,subtree:true});inyectar()}
 })();
