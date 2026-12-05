@@ -2229,6 +2229,10 @@ function calEventos(desde,hasta){
     if(v.rep==='semanal'){const b=parse(v.fecha);if(!b)return;D.forEach(d=>{const f=iso(d);if(f>=v.fecha&&(!v.hasta||f<=v.hasta)&&d.getDay()===b.getDay()&&!(v.excl||[]).includes(f))push(f)})}else if(enR(v.fecha))push(v.fecha)});
   return out.sort((a,b)=>(a.fecha.localeCompare(b.fecha))||((a.ini??-1)-(b.ini??-1))||a.tit.localeCompare(b.tit,'es'));
 }
+/* nombre del día de la rutina que marcó el entrenado: sale del registro de asistencia o, si no está, de la rutina */
+function diaAsis(r){let n=String(r.nombre||'').trim();
+  if(!n){const uid=String(r.item).slice(5),R=S.rutinas.find(x=>x._id===r.rutinaId);for(const sc of (R&&R.secciones)||[])for(const d of sc.dias||[])if(d.uid===uid)n=String(d.nombre||'').trim()}
+  return n}
 function calChip(ev,corto){const cls={ent:'ce-ent',pago:'ce-pago',rut:'ce-rut',ev:'ce-ev'}[ev.k];
   return `<button type="button" class="ce ${cls}${ev.hecho?' ce-ok':''}${ev.ok?' ce-paid':''}" data-cev="${esc(ev.id)}" ${ev.c?`style="--c:var(${ev.c})"`:''} title="${esc(ev.tit+(ev.sub?' · '+ev.sub:''))}">${ev.ini!=null&&ev.k!=='ent'||ev.ini!=null&&corto?`<b>${hhmm(ev.ini)}</b> `:''}${ev.hecho?'✓ ':''}${esc(ev.tit)}</button>`}
 function calLanes(evs){const s=[...evs].sort((a,b)=>a.ini-b.ini||b.dur-a.dur);let grp=[],end=-1;const out=[];
@@ -2284,7 +2288,7 @@ function cevHTML(ev){const e=ev.eid&&S.ents[ev.eid];const v=ev.evId&&S.evs.find(
   let g='';if(e&&ev.k==='ent'){const gr=horGrupos(e.horarios).find(x=>x.hora===hhmm(ev.ini));if(gr)g=gcalSemanal(e,gr)}
   return `<div class="card pad cev"><span class="pill ${ev.k==='pago'?'p-warn':ev.k==='rut'?'p-ok':ev.k==='ent'?'p-mute':'p-gymc'}">${tipo}</span>
     <h3 style="margin:8px 0 2px">${esc(ev.tit)}</h3><p class="hint" style="margin:0">${cuando}${ev.sub?' · '+esc(ev.sub):''}</p>
-    ${ev.k==='ent'?`<p style="margin:10px 0 0">${ev.hecho?'<span class="pill p-ok">✓ Marcó asistencia</span>':ev.fecha<=iso(today())?'<span class="pill p-mute">Sin asistencia marcada</span>':''}</p>`:''}
+    ${ev.k==='ent'?`<p style="margin:10px 0 0">${ev.hecho?`<span class="pill p-ok">✓ Marcó asistencia</span>${(()=>{const L=[...new Set(S.regs.filter(r=>r.entrenadoId===ev.eid&&r.fecha===ev.fecha&&String(r.item||'').startsWith('asis:')).map(diaAsis).filter(Boolean))];return L.length?`<span style="display:block;margin-top:8px">Hizo: <b>${L.map(esc).join(' + ')}</b></span>`:''})()}`:ev.fecha<=iso(today())?'<span class="pill p-mute">Sin asistencia marcada</span>':''}</p>`:''}
     ${v&&v.notas?`<p style="margin:10px 0 0">${esc(v.notas)}</p>`:''}
     <div class="actions" style="margin-top:14px">
       ${e?`<button class="btn" type="button" data-open="${esc(e.id)}">Ver ficha</button>`:''}
