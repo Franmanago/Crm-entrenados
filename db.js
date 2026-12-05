@@ -6,7 +6,7 @@
   const listeners = {};          // coleccion -> Set(fn)
   const cache = {};              // coleccion -> Map(id -> data)
   const loading = {};            // coleccion -> Promise
-  let sb = null, channel = null;
+  let sb = null, channel = null, rtOk = false;
 
   const err = (code, message) => Object.assign(new Error(message || code), { code });
   const newId = () => {
@@ -26,7 +26,8 @@
     loading[col] = (async () => {
       const m = new Map(); let from = 0; const page = 1000;
       for (;;) {
-        const { data, error } = await sb.from('docs').select('id,data').eq('coleccion', col).range(from, from + page - 1);
+        // .order() hace estable la paginación: sin orden, Postgres puede repetir u omitir filas entre páginas
+        const { data, error } = await sb.from('docs').select('id,data').eq('coleccion', col).order('id').range(from, from + page - 1);
         if (error) throw err('unavailable', error.message);
         data.forEach(r => m.set(r.id, r.data));
         if (data.length < page) break; from += page;
@@ -44,10 +45,14 @@
         if (p.eventType === 'DELETE') cache[col].delete(row.id); else cache[col].set(row.id, row.data);
         emit(col);
       })
-      .subscribe();
-    // si la conexión en vivo se corta, refrescar al volver a la app
+      .subscribe(st => { rtOk = st === 'SUBSCRIBED' });
+    // Al volver a la app solo se recarga todo si la conexión en vivo se cortó o si estuvo
+    // más de 5 minutos en segundo plano (antes bajaba todas las colecciones en cada cambio de pestaña).
+    let hiddenAt = 0;
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') Object.keys(cache).forEach(c => { loading[c] = null; load(c).catch(() => {}) });
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return }
+      if (rtOk && hiddenAt && Date.now() - hiddenAt < 5 * 60 * 1000) return;
+      Object.keys(cache).forEach(c => { loading[c] = null; load(c).catch(() => {}) });
     });
   }
   async function write(col, id, data) {
@@ -129,11 +134,17 @@
     });
     document.getElementById('login-form').addEventListener('submit', async ev => {
       ev.preventDefault();
-      const btn = ev.target.querySelector('button'); btn.disabled = true;
-      const { data, error } = await sb.auth.signInWithPassword({ email: document.getElementById('login-email').value.trim(), password: document.getElementById('login-pass').value });
-      btn.disabled = false;
+      const btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Entrando…';
+      const { data, error } = await sb.auth.signInWithPassword({ email: document.getElementById('login-email').value.trim(), password: document.getElementById('current-password').value });
+      btn.disabled = false; btn.textContent = 'Entrar';
       if (error) { fail('Mail o contraseña incorrectos.'); return }
       enter(data.session);
+    });
+    // mostrar / ocultar contraseña
+    const pv = document.querySelector('.pw-v');
+    if (pv) pv.addEventListener('click', () => {
+      const i = document.getElementById('current-password'), on = i.type === 'password';
+      i.type = on ? 'text' : 'password'; pv.setAttribute('aria-pressed', String(on)); pv.textContent = on ? 'Ocultar' : 'Mostrar';
     });
     document.getElementById('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload() });
   });

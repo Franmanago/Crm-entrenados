@@ -178,7 +178,7 @@ function renderPanel(){
   const bienHoy=act.map(e=>({e,b:S.regs.find(r=>r.entrenadoId===e.id&&r.tipo==='bien'&&r.fecha===iso(today())),st:estadoBien(e.id,iso(today()))})).filter(x=>x.b&&x.st&&x.st.k!=='verde').sort((a,b)=>(a.st.k==='rojo'?0:1)-(b.st.k==='rojo'?0:1));
   S._lists={deuda:urg.map(x=>x.e),prox,hoy:hoyV,ausentes:aus.map(x=>x.e)};
   const li=(e,meta,kind)=>`<li><button class="nm" data-open="${esc(e.id)}">${esc(name(e))}</button><span class="meta">${meta}</span>${msgBtn(e,kind,'Avisar')}</li>`;
-  const bulkBtn=(key,n)=>n>1?`<button class="btn" style="padding:5px 10px;font-size:13px" data-bulk="${key}">Avisar a los ${n}</button>`:'';
+  const bulkBtn=(key,n)=>n>1?`<button class="btn" style="padding:5px 10px;font-size:.8125rem" data-bulk="${key}">Avisar a los ${n}</button>`:'';
   const head=(t,key,n)=>`<div class="pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>${t}</b>${bulkBtn(key,n)}</div>`;
   const prev=mesShift(curMes(),-1),prevOpen=meses.includes(prev)&&!(S.meses[prev]&&S.meses[prev].cerrado);
   // historial de meses
@@ -296,7 +296,7 @@ ${!isCur?`  <h2 class="sec">${isCur?'Para hacer hoy':'Cuotas de '+mesLbl(M)}</h2
     <thead><tr><th>Mes</th><th>Plantel</th><th>Esperado</th><th>Cobrado</th><th>Falta</th><th>Fran cobrado</th>${GYMS.map(g=>`<th>${GYM_LBL[g]}</th>`).join('')}</tr></thead>
     <tbody>${hist.slice().reverse().map(h=>`<tr${h.M===M?' class="total"':''}><td><button class="nm" style="font-weight:600;border:0;background:none;padding:0;color:var(--accent)" data-mes="${h.M}">${mesLbl(h.M)}</button></td><td>${h.T.n}</td><td>${money(h.T.f)}</td><td>${money(h.T.c)}</td><td>${money(h.T.p)}</td><td><b>${money(h.T.fc)}</b></td>${GYMS.map(g=>`<td>${money(h.G[g].c)}</td>`).join('')}</tr>`).join('')}</tbody>
   </table></div>
-  <div class="pad" style="border-top:1px solid var(--line)"><b style="font-size:14px">Tu ganancia por mes</b>
+  <div class="pad" style="border-top:1px solid var(--line)"><b style="font-size:.875rem">Tu ganancia por mes</b>
     ${hist.map(h=>`<div class="bar-row"><span>${mesCorto(h.M)}</span><span class="bar" style="height:14px;position:relative"><i style="width:${h.T.ff/maxF*100}%;background:var(--accent-soft);position:absolute;left:0;top:0"></i><i style="width:${h.T.fc/maxF*100}%;position:absolute;left:0;top:0"></i></span><span style="text-align:right">${money(h.T.fc)}</span></div>`).join('')}
     <div class="legend" style="margin-top:6px"><span><i class="dot" style="background:var(--accent)"></i>Cobrado</span><span><i class="dot" style="background:var(--accent-soft)"></i>Esperado</span></div>
   </div></div>
@@ -616,7 +616,7 @@ function renderAjustes(){
     <label>Redondeo de kg<input id="c-red" type="number" step="0.25" min="0.25" value="${esc(c.redondeo)}"></label>
     <label>Alerta: días sin entrenar<input id="c-dias" type="number" min="3" max="60" value="${esc(c.alertas.dias)}"></label>
     <label>Alerta: carga aguda/crónica mayor a<input id="c-acwr" type="number" min="1" max="3" step="0.1" value="${esc(c.alertas.acwr)}"></label>
-    <div class="full"><b style="font-size:14px">Marcas RM</b><p class="hint">Si una marca no está cargada se calcula desde otra (ej: Sentadilla frontal = 75% de Sentadilla).</p></div>
+    <div class="full"><b style="font-size:.875rem">Marcas RM</b><p class="hint">Si una marca no está cargada se calcula desde otra (ej: Sentadilla frontal = 75% de Sentadilla).</p></div>
     <div class="full tbl-wrap"><table id="rmdefs"><thead><tr><th>Marca</th><th>Se calcula desde</th><th>Factor</th><th></th></tr></thead><tbody>
       ${(c.rmDefs||[]).map((d,i)=>`<tr><td><input data-rd="mov" placeholder="Marca" value="${esc(d.mov)}"></td><td><select data-rd="base"><option value="">— (se carga)</option>${c.rmDefs.map(x=>`<option ${x.mov===d.base?'selected':''}>${esc(x.mov)}</option>`).join('')}</select></td><td><input data-rd="factor" placeholder="Factor" type="number" step="0.01" value="${esc(d.factor??'')}" style="width:80px"></td><td><button type="button" class="x-sm" data-rddel="${i}">Quitar</button></td></tr>`).join('')}
     </tbody></table></div>
@@ -936,7 +936,7 @@ function bulkHTML(){
   return `<div class="step"><span>${b.title}</span><span>${b.i+1} de ${b.ids.length}</span></div>
   <div class="prog"><i style="width:${b.i/b.ids.length*100}%"></i></div>
   <div class="card pad form">
-    <div class="full actions" style="align-items:center">${gymTag(e)}<b style="font-size:17px">${esc(name(e))}</b><span class="pill ${pagoPill(estadoPago(e))}">${estadoPago(e)}</span><span class="hint">${money(monto(e))} · vence ${fmtD(e.proxVenc)}</span></div>
+    <div class="full actions" style="align-items:center">${gymTag(e)}<b style="font-size:1.0625rem">${esc(name(e))}</b><span class="pill ${pagoPill(estadoPago(e))}">${estadoPago(e)}</span><span class="hint">${money(monto(e))} · vence ${fmtD(e.proxVenc)}</span></div>
     ${composer(e,b.kind,'b-')}
     <div class="full actions"><a id="b-send" class="btn pri" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(waUrl(e,waText(e,b.kind)))}">Enviar y seguir</a><button class="btn" id="b-skip" type="button">Saltear</button></div>
     <p class="hint full">Después de enviar en WhatsApp, volvé a esta pestaña: ya va a estar el siguiente.</p>
@@ -1259,7 +1259,7 @@ const faltaPill=r=>faltantes(r).length?' <span class="pill p-bad">Sin terminar</
 function sinTerminarCard(compact){
   const l=sinTerminar();if(!l.length)return compact?'':'';
   return `<div class="card falta-card"><div class="pad" style="padding-bottom:6px"><b>Rutinas sin terminar</b> <span class="pill p-bad">${l.length}</span><p class="hint">Les falta ejercicio o repeticiones en algún día. Los kg pueden quedar vacíos.</p></div>
-    <ul class="alist">${l.map(r=>{const e=S.ents[r.entrenadoId];const f=faltantes(r);return `<li><span class="nm" style="white-space:normal"><b>${esc(name(e))}</b> · ${esc(r.nombre||'Rutina')} <span class="pill ${r.estado==='activa'?'p-ok':'p-warn'}">${r.estado==='activa'?'Activa':'En cola'}</span><br>${f.slice(0,compact?2:6).map(x=>`<span class="hint">${esc(x.lugar)}: ${esc(x.txt)}</span>`).join('<br>')}${f.length>(compact?2:6)?`<br><span class="hint">y ${f.length-(compact?2:6)} más…</span>`:''}</span><button class="btn" style="padding:5px 8px;font-size:13px" data-editrut="${esc(r._id)}">Completar</button></li>`}).join('')}</ul></div>`;
+    <ul class="alist">${l.map(r=>{const e=S.ents[r.entrenadoId];const f=faltantes(r);return `<li><span class="nm" style="white-space:normal"><b>${esc(name(e))}</b> · ${esc(r.nombre||'Rutina')} <span class="pill ${r.estado==='activa'?'p-ok':'p-warn'}">${r.estado==='activa'?'Activa':'En cola'}</span><br>${f.slice(0,compact?2:6).map(x=>`<span class="hint">${esc(x.lugar)}: ${esc(x.txt)}</span>`).join('<br>')}${f.length>(compact?2:6)?`<br><span class="hint">y ${f.length-(compact?2:6)} más…</span>`:''}</span><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-editrut="${esc(r._id)}">Completar</button></li>`}).join('')}</ul></div>`;
 }
 
 /* ----- tablero de entregas ----- */
@@ -1305,7 +1305,7 @@ function listadoPlanHTML(){
     <td><span class="pill ${pagoEstPill(pg)}">${pg}</span><div class="hint">${pm?`${fmtShort(pm.fecha)} · ${money(pm.monto)}${pm.forma?' · '+esc(pm.forma):''}`:pg==='Vencido'?'venció '+fmtShort(e.proxVenc):'vence '+fmtShort(e.proxVenc)}</div></td>
     <td><span class="pill ${pl.cls}">${esc(pl.txt)}</span><div class="hint">${esc(pl.sub)}${pl.prox?' · '+esc(pl.prox):''}</div></td>
     <td>${ch?`<span class="pill p-warn">${ch} esta semana</span>`:'<span class="hint">—</span>'}</td>
-    <td class="lp-a">${pl.k==='entregar'?`<button class="wa" data-entregar="${esc(colaDe(e.id)[0]._id)}">Entregar</button>`:pl.k==='sin'||pl.k==='vencida'||pl.k==='porterminar'?`<button class="btn" style="padding:5px 10px;font-size:13px" data-asignar="" data-para="${esc(e.id)}">Planificar</button>`:activaDe(e.id)?`<button class="btn" style="padding:5px 10px;font-size:13px" data-editrut="${esc(activaDe(e.id)._id)}">Abrir rutina</button>`:''}</td></tr>`).join('')||`<tr><td colspan="5" class="empty">Nadie en este filtro.</td></tr>`}
+    <td class="lp-a">${pl.k==='entregar'?`<button class="wa" data-entregar="${esc(colaDe(e.id)[0]._id)}">Entregar</button>`:pl.k==='sin'||pl.k==='vencida'||pl.k==='porterminar'?`<button class="btn" style="padding:5px 10px;font-size:.8125rem" data-asignar="" data-para="${esc(e.id)}">Planificar</button>`:activaDe(e.id)?`<button class="btn" style="padding:5px 10px;font-size:.8125rem" data-editrut="${esc(activaDe(e.id)._id)}">Abrir rutina</button>`:''}</td></tr>`).join('')||`<tr><td colspan="5" class="empty">Nadie en este filtro.</td></tr>`}
   </tbody></table></div>`;
 }
 /* cambios que hizo el entrenado respecto de lo indicado */
@@ -1318,10 +1318,10 @@ function cambiosHTML(e){
   const all=cambiosDe(e,30),ch=all.filter(x=>x.cambio),ver=S.verCambios===e.id,L=ver?ch:ch.slice(0,8);
   const nk=new Set(ch.filter(x=>x.dk).map(x=>x.r.item)).size,nr=new Set(ch.filter(x=>x.dr).map(x=>x.r.item)).size,nn=ch.filter(x=>x.nota).length;
   if(!all.length)return '';
-  return `<div class="pad" style="border-top:1px solid var(--line)"><b style="font-size:14px">Cambios del entrenado en la rutina</b><p class="hint" style="margin:2px 0 8px">Lo que modificó respecto de lo que indicaste, en los últimos 30 días.</p>
+  return `<div class="pad" style="border-top:1px solid var(--line)"><b style="font-size:.875rem">Cambios del entrenado en la rutina</b><p class="hint" style="margin:2px 0 8px">Lo que modificó respecto de lo que indicaste, en los últimos 30 días.</p>
     <div class="chips" style="gap:6px"><span class="pill p-mute">${plural(all.length,'ejercicio tildado','ejercicios tildados')}</span>${nk?`<span class="pill p-warn">Kg distinto en ${plural(nk,'ejercicio','ejercicios')}</span>`:''}${nr?`<span class="pill p-warn">Reps distintas en ${nr}</span>`:''}${nn?`<span class="pill p-lv">${plural(nn,'comentario','comentarios')}</span>`:''}</div></div>
     ${ch.length?`<ul class="timeline ch-tl">${L.map(x=>`<li><span class="d">${fmtShort(x.r.fecha)}</span><span class="t"><b>${esc(x.nombre)}</b>${x.dk?` · Kg <s>${esc(x.pk||'—')}</s> → <b class="ch-v">${esc(x.r.kg)}</b>`:''}${x.dr?` · Reps <s>${esc(x.pr||'—')}</s> → <b class="ch-v">${esc(x.r.reps)}</b>`:''}${x.c?` · Cansancio <b>${x.c}</b>`:''}${x.nota?` · <i>“${esc(x.nota)}”</i>`:''}</span><span></span></li>`).join('')}</ul>
-      ${ch.length>8?`<div class="pad" style="padding-top:0"><button class="btn" style="padding:5px 10px;font-size:13px" data-vercambios="${ver?'':esc(e.id)}">${ver?'Ver menos':'Ver los '+ch.length+' cambios'}</button></div>`:''}`:'<div class="pad hint" style="padding-top:0">Hizo todo como lo indicaste.</div>'}`;
+      ${ch.length>8?`<div class="pad" style="padding-top:0"><button class="btn" style="padding:5px 10px;font-size:.8125rem" data-vercambios="${ver?'':esc(e.id)}">${ver?'Ver menos':'Ver los '+ch.length+' cambios'}</button></div>`:''}`:'<div class="pad hint" style="padding-top:0">Hizo todo como lo indicaste.</div>'}`;
 }
 function entBadge(it,path,e,tm){const rs=S.regs.filter(r=>r.entrenadoId===e.id&&r.item===it.uid).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));const r=rs[0];if(!r)return '';
   const pk=kgDia(it,e,r.fecha,r.rutinaId),dk=String(r.kg||'').trim()&&numKg(r.kg)!==numKg(pk),dr=!tm&&String(r.reps||'').trim()&&String(r.reps).trim().toLowerCase()!==String(it.reps||'').trim().toLowerCase();
@@ -1329,7 +1329,7 @@ function entBadge(it,path,e,tm){const rs=S.regs.filter(r=>r.entrenadoId===e.id&&
   return `<div class="it-ent">El entrenado usó ${dr?`<b>${esc(r.reps)}${/\d$/.test(String(r.reps).trim())?' reps':''}</b>`:''}${dr&&dk?' × ':''}${dk?`<b>${esc(r.kg)} kg</b>`:''} el ${fmtShort(r.fecha)}${rs.length>1?` · ${rs.length} registros`:''}<button type="button" data-act="usarEnt" data-p="${path}" data-kg="${dk?esc(r.kg):''}" data-reps="${dr?esc(r.reps):''}">Usar en la rutina</button></div>`}
 function entregasCard(){
   const {listas}=entregasData();
-  return `<div class="card"><div class="pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Rutinas para entregar</b><button class="btn" style="padding:5px 10px;font-size:13px" data-goto="rutinas">Ver tablero</button></div>
+  return `<div class="card"><div class="pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Rutinas para entregar</b><button class="btn" style="padding:5px 10px;font-size:.8125rem" data-goto="rutinas">Ver tablero</button></div>
     ${listas.length?`<ul class="alist">${listas.slice(0,8).map(r=>`<li><button class="nm" data-open="${esc(r.entrenadoId)}">${esc(name(S.ents[r.entrenadoId]))}</button><span class="meta">${esc(r.nombre||'Rutina')}</span><button class="wa" data-entregar="${esc(r._id)}">Entregar</button></li>`).join('')}</ul>`:'<div class="empty">No hay rutinas listas para entregar.</div>'}</div>`;
 }
 const SUBS=[['entregas','Entregas'],['plantillas','Plantillas'],['imprimir','Imprimir'],['biblioteca','Biblioteca de videos']];
@@ -1353,18 +1353,18 @@ function renderRutinas(){
     ${sinTerminarCard(false)?`<div style="margin-bottom:12px">${sinTerminarCard(false)}</div>`:''}
     <div class="grid3">
       <div class="card"><div class="pad" style="padding-bottom:6px"><b>Para entregar</b> <span class="pill p-ok">${listas.filter(okP).length}</span><p class="hint">Llegó la fecha. Confirmá o posponé.</p></div>
-        ${listas.filter(okP).length?`<ul class="alist">${listas.filter(okP).map(r=>rowR(r,`<span class="actions" style="flex-wrap:nowrap"><button class="wa" data-entregar="${esc(r._id)}">Entregar</button><button class="btn" style="padding:5px 8px;font-size:13px" data-posponer="${esc(r._id)}">Posponer</button></span>`)).join('')}</ul>`:'<div class="empty">Nada para entregar hoy.</div>'}</div>
+        ${listas.filter(okP).length?`<ul class="alist">${listas.filter(okP).map(r=>rowR(r,`<span class="actions" style="flex-wrap:nowrap"><button class="wa" data-entregar="${esc(r._id)}">Entregar</button><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-posponer="${esc(r._id)}">Posponer</button></span>`)).join('')}</ul>`:'<div class="empty">Nada para entregar hoy.</div>'}</div>
       <div class="card"><div class="pad" style="padding-bottom:6px"><b>En espera</b> <span class="pill p-warn">${espera.filter(okP).length}</span><p class="hint">Planificadas para más adelante o pospuestas.</p></div>
-        ${espera.filter(okP).length?`<ul class="alist">${espera.filter(okP).map(r=>rowR(r,`<span class="actions" style="flex-wrap:nowrap">${r.fechaSugerida?`<a class="btn" style="padding:5px 8px;font-size:13px" target="_blank" rel="noopener" href="${esc(gcalUrl('Entregar rutina · '+name(S.ents[r.entrenadoId]),r.fechaSugerida,r.nombre||'Rutina'))}" title="Agendar en Google Calendar">Agendar</a>`:''}<button class="btn" style="padding:5px 8px;font-size:13px" data-editrut="${esc(r._id)}">Abrir</button></span>`)).join('')}</ul>`:'<div class="empty">Sin rutinas en espera.</div>'}</div>
+        ${espera.filter(okP).length?`<ul class="alist">${espera.filter(okP).map(r=>rowR(r,`<span class="actions" style="flex-wrap:nowrap">${r.fechaSugerida?`<a class="btn" style="padding:5px 8px;font-size:.8125rem" target="_blank" rel="noopener" href="${esc(gcalUrl('Entregar rutina · '+name(S.ents[r.entrenadoId]),r.fechaSugerida,r.nombre||'Rutina'))}" title="Agendar en Google Calendar">Agendar</a>`:''}<button class="btn" style="padding:5px 8px;font-size:.8125rem" data-editrut="${esc(r._id)}">Abrir</button></span>`)).join('')}</ul>`:'<div class="empty">Sin rutinas en espera.</div>'}</div>
       <div class="card"><div class="pad" style="padding-bottom:6px"><b>Sin próxima planificada</b> <span class="pill p-mute">${sinProx.filter(x=>okP(x.e)).length}</span><p class="hint">Ordenados por la rutina más vieja.</p></div>
-        ${sinProx.filter(x=>okP(x.e)).length?`<ul class="alist">${sinProx.filter(x=>okP(x.e)).map(({e,a})=>`<li><button class="nm" data-open="${esc(e.id)}">${esc(name(e))}${pgP(e)}<br><span class="hint">${a?esc(a.nombre||'Rutina')+' · desde '+fmtShort(a.fechaEntrega):'Sin rutina en la app'+(e.ultRutina?' · últ. '+fmtShort(e.ultRutina):'')}</span></button><button class="btn" style="padding:5px 8px;font-size:13px" data-asignar="" data-para="${esc(e.id)}">Planificar</button></li>`).join('')}</ul>`:'<div class="empty">Todos tienen la próxima en cola.</div>'}</div>
+        ${sinProx.filter(x=>okP(x.e)).length?`<ul class="alist">${sinProx.filter(x=>okP(x.e)).map(({e,a})=>`<li><button class="nm" data-open="${esc(e.id)}">${esc(name(e))}${pgP(e)}<br><span class="hint">${a?esc(a.nombre||'Rutina')+' · desde '+fmtShort(a.fechaEntrega):'Sin rutina en la app'+(e.ultRutina?' · últ. '+fmtShort(e.ultRutina):'')}</span></button><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-asignar="" data-para="${esc(e.id)}">Planificar</button></li>`).join('')}</ul>`:'<div class="empty">Todos tienen la próxima en cola.</div>'}</div>
     </div>`}
   }else if(S.rsub==='imprimir'){
     body=imprimirHTML();
   }else if(S.rsub==='plantillas'){
     const pl=Object.entries(S.plantillas).sort((a,b)=>(a[1].nombre||'').localeCompare(b[1].nombre||''));
     body=`<div class="actions" style="margin-bottom:12px"><button class="btn pri" data-newplant="1">Nueva plantilla</button></div>
-    <div class="card">${pl.length?`<ul class="alist">${pl.map(([id,p])=>`<li><span class="nm" style="white-space:normal"><b>${esc(p.nombre)}</b><br><span class="hint">${p.tipo==='equipo'?'Equipo':'Individual'} · ${plural((p.secciones||[]).length,'sección','secciones')} · ${diasDe(p)} días · ${p.duracionSemanas||4} semanas</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn" style="padding:5px 8px;font-size:13px" data-editplant="${esc(id)}">Editar</button><button class="btn pri" style="padding:5px 8px;font-size:13px" data-asignar="${esc(id)}">Asignar</button></span></li>`).join('')}</ul>`:'<div class="empty">Todavía no hay plantillas.</div>'}</div>`;
+    <div class="card">${pl.length?`<ul class="alist">${pl.map(([id,p])=>`<li><span class="nm" style="white-space:normal"><b>${esc(p.nombre)}</b><br><span class="hint">${p.tipo==='equipo'?'Equipo':'Individual'} · ${plural((p.secciones||[]).length,'sección','secciones')} · ${diasDe(p)} días · ${p.duracionSemanas||4} semanas</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-editplant="${esc(id)}">Editar</button><button class="btn pri" style="padding:5px 8px;font-size:.8125rem" data-asignar="${esc(id)}">Asignar</button></span></li>`).join('')}</ul>`:'<div class="empty">Todavía no hay plantillas.</div>'}</div>`;
   }else{
     const q=keyN(S.bq||'');
     const list=Object.entries(S.ejs).filter(([,e])=>!q||keyN(e.nombre).includes(q)).sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre,'es'));
@@ -1399,7 +1399,7 @@ function horariosHTML(e){const ed=S.horEdit&&S.horEdit.id===e.id;const hs=ed?S.h
     <div class="hor-rows">${hs.map((h,i)=>`<div class="hor-r" data-hrow="${i}"><label>Día<select data-hd>${DSEM.map(([n,l])=>`<option value="${n}" ${Number(h.dia)===n?'selected':''}>${l}</option>`).join('')}</select></label><label>Hora<input type="time" data-hh value="${esc(h.hora||'')}"></label><label>Duración<select data-hm>${[45,60,75,90,120].map(m=>`<option value="${m}" ${(Number(h.dur)||60)===m?'selected':''}>${m} min</option>`).join('')}</select></label><button type="button" class="x-sm" data-hdel="${i}" aria-label="Quitar">Quitar</button></div>`).join('')}</div>
     <div class="actions"><button type="button" class="btn" data-hadd="1">+ Agregar día</button><button type="button" class="btn pri" data-hsave="${esc(e.id)}">Guardar horarios</button><button type="button" class="btn" data-hcancel="1">Cancelar</button></div></div>`;
   const gs=horGrupos(hs);
-  return `<div class="card pad hor"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="kpi" style="padding:0"><div class="lbl">Días y horarios de entrenamiento</div></div><button type="button" class="btn" style="padding:5px 10px;font-size:13px" data-hedit="${esc(e.id)}">${gs.length?'Cambiar':'Cargar horarios'}</button></div>
+  return `<div class="card pad hor"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="kpi" style="padding:0"><div class="lbl">Días y horarios de entrenamiento</div></div><button type="button" class="btn" style="padding:5px 10px;font-size:.8125rem" data-hedit="${esc(e.id)}">${gs.length?'Cambiar':'Cargar horarios'}</button></div>
     ${gs.length?`<ul class="hor-l">${gs.map(g=>`<li><b>${g.dias.map(d=>dsem(d)[1]).join(', ')}</b><span>${g.hora} hs · ${g.dur} min</span></li>`).join('')}</ul>
       <p class="hint" style="margin:8px 0 6px">Creá los entrenamientos como eventos semanales en tu Google Calendar (uno por horario):</p>
       <div class="actions">${gs.map(g=>`<a class="btn gcal" target="_blank" rel="noopener" href="${esc(gcalSemanal(e,g))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Crear ${esc(g.dias.map(d=>dsem(d)[2]).join(' y '))} ${g.hora}</a>`).join('')}</div>
@@ -1473,13 +1473,13 @@ function fichaRutinasHTML(e){
           <button type="button" data-iaimp="${esc(e.id)}"><b>Importar de Claude</b><small>Pegá la rutina que armó Claude</small></button></div></span></div>
     <ul class="alist">
       ${a?`<li><span class="nm" style="white-space:normal"><span class="pill p-ok">Activa</span> <b>${esc(a.nombre||'Rutina')}</b>${warn(a)}${faltaPill(a)}<br><span class="hint">Entregada ${fmtD(a.fechaEntrega)} · semana ${semanaActual(a)+1} de ${a.duracionSemanas||'?'}</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn ic-b" data-pdf="${esc(a._id)}" title="Descargar PDF" aria-label="Descargar PDF">PDF</button><button class="btn ic-b" data-verrut="${esc(a._id)}" title="Ver como la ve el entrenado" aria-label="Ver rutina">Ver</button><button class="btn pri" data-editrut="${esc(a._id)}">Abrir</button></span></li>`:'<li><span class="nm hint">Sin rutina activa en la app. Creala con “Nueva rutina”.</span></li>'}
-      ${c.map(r=>`<li><span class="nm" style="white-space:normal"><span class="pill p-warn">En cola</span> <b>${esc(r.nombre||'Rutina')}</b>${warn(r)}${faltaPill(r)}<br><span class="hint">Entrega sugerida ${fmtD(r.fechaSugerida)}${r.pospuesta?.motivo?' · '+esc(r.pospuesta.motivo):''}</span></span><span class="actions" style="flex-wrap:nowrap"><button class="wa" data-entregar="${esc(r._id)}">Entregar</button><button class="btn" style="padding:5px 8px;font-size:13px" data-posponer="${esc(r._id)}">Posponer</button><button class="btn" style="padding:5px 8px;font-size:13px" data-pdf="${esc(r._id)}">PDF</button><button class="btn" style="padding:5px 8px;font-size:13px" data-editrut="${esc(r._id)}">Abrir</button></span></li>`).join('')}
+      ${c.map(r=>`<li><span class="nm" style="white-space:normal"><span class="pill p-warn">En cola</span> <b>${esc(r.nombre||'Rutina')}</b>${warn(r)}${faltaPill(r)}<br><span class="hint">Entrega sugerida ${fmtD(r.fechaSugerida)}${r.pospuesta?.motivo?' · '+esc(r.pospuesta.motivo):''}</span></span><span class="actions" style="flex-wrap:nowrap"><button class="wa" data-entregar="${esc(r._id)}">Entregar</button><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-posponer="${esc(r._id)}">Posponer</button><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-pdf="${esc(r._id)}">PDF</button><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-editrut="${esc(r._id)}">Abrir</button></span></li>`).join('')}
       ${finT.length?`<li class="rv-sep"><b>Rutinas anteriores</b><span class="hint">${finT.length}</span></li>`:''}
-      ${fin.map(r=>`<li><span class="nm" style="white-space:normal"><span class="pill p-mute">Finalizada</span> ${esc(r.nombre||'Rutina')}<br><span class="hint">${fmtD(r.fechaEntrega)} al ${fmtD(r.fechaFin)}</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn" style="padding:5px 8px;font-size:13px" data-pdf="${esc(r._id)}">PDF</button><button class="btn" style="padding:5px 8px;font-size:13px" data-verrut="${esc(r._id)}">Ver</button></span></li>`).join('')}
+      ${fin.map(r=>`<li><span class="nm" style="white-space:normal"><span class="pill p-mute">Finalizada</span> ${esc(r.nombre||'Rutina')}<br><span class="hint">${fmtD(r.fechaEntrega)} al ${fmtD(r.fechaFin)}</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-pdf="${esc(r._id)}">PDF</button><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-verrut="${esc(r._id)}">Ver</button></span></li>`).join('')}
       ${finT.length>3?`<li><button class="lnk-f" type="button" data-finall="1">${S.finAll?'Ver menos':'Ver todas ('+finT.length+')'}</button></li>`:''}
     </ul>
     <div class="pad" style="border-top:1px solid var(--line)"><div class="kpi" style="padding:0"><div class="lbl">Link personal del entrenado</div></div>
-      ${url?`<input id="portal-url" readonly value="${esc(url)}" style="width:100%;margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:12px"><div class="actions"><button class="btn" id="portal-copy" type="button">Copiar link</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(url)}">Abrir como entrenado</a><button class="btn" data-mode="wa" data-kindsel="link">Enviar por WhatsApp</button></div>`:`<p class="hint" style="margin:6px 0">Todavía no tiene link.</p><button class="btn" id="portal-gen" type="button">Crear link</button>`}
+      ${url?`<input id="portal-url" readonly value="${esc(url)}" style="width:100%;margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:.75rem"><div class="actions"><button class="btn" id="portal-copy" type="button">Copiar link</button><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(url)}">Abrir como entrenado</a><button class="btn" data-mode="wa" data-kindsel="link">Enviar por WhatsApp</button></div>`:`<p class="hint" style="margin:6px 0">Todavía no tiene link.</p><button class="btn" id="portal-gen" type="button">Crear link</button>`}
     </div>
     ${asisHTML}
     ${asisEdHTML(e)}
@@ -1534,22 +1534,22 @@ function cargaFichaHTML(e,a){
 }
 /* ----- corregir o borrar registros de carga y bienestar (y limpiar pruebas) ----- */
 document.head.insertAdjacentHTML('beforeend',`<style id="rg-css">/* ---- corregir registros de carga y bienestar / borrar pruebas ---- */
-.rg-tg{font-size:13px;margin-top:8px;display:inline-block}
+.rg-tg{font-size:.8125rem;margin-top:8px;display:inline-block}
 .rg-l{list-style:none;margin:6px 0 0;padding:0}
 .rg-r{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .rg-r:first-child{border-top:0}
-.rg-d{min-width:46px;font-weight:700;font-size:14px;display:flex;flex-direction:column;line-height:1.2}
-.rg-d small{font-weight:500;font-size:11px;color:var(--muted)}
-.rg-t{flex:1;min-width:140px;font-size:13.5px;color:var(--muted)}
+.rg-d{min-width:46px;font-weight:700;font-size:.875rem;display:flex;flex-direction:column;line-height:1.2}
+.rg-d small{font-weight:500;font-size:.6875rem;color:var(--muted)}
+.rg-t{flex:1;min-width:140px;font-size:.8438rem;color:var(--muted)}
 .rg-t b{color:var(--ink)}
 .rg-a{display:flex;gap:6px;margin-left:auto}
 .rg-r.ed{background:var(--surface-2);border-radius:8px;padding:10px;border-top:0;margin:4px 0}
 .rg-f{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;width:100%}
-.rg-f label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.rg-f input,.rg-f select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);text-transform:none}
+.rg-f label{display:flex;flex-direction:column;gap:3px;font-size:.7188rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rg-f input,.rg-f select{font:inherit;font-size:.875rem;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);text-transform:none}
 .rg-f input[type=number]{width:84px}
 .rg-f input[type=date]{width:140px}
-.rg-pie{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:13px}
+.rg-pie{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:.8125rem}
 .rg-pie .lnk:last-child{margin-left:auto}
 .kpi-btn{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s}
 .kpi-btn:hover{border-color:var(--bad)}
@@ -1607,7 +1607,7 @@ function limpiarHTML(e){const regs=S.regs.filter(r=>r.entrenadoId===e.id);if(!re
     return {rid,r,l,desde:fs[0],hasta:fs[fs.length-1],c:[['asis','día de asistencia','días de asistencia'],['carga','sesión de carga','sesiones de carga'],['bien','respuesta de bienestar','respuestas de bienestar'],['ej','registro de kg','registros de kg']].map(([t,a,b])=>[n(t),a,b]).filter(([x])=>x)}})
     .sort((a,b)=>(b.hasta||'').localeCompare(a.hasta||''));
   const est=r=>!r?'<span class="pill p-mute">Rutina borrada</span>':r.estado==='activa'?'<span class="pill p-ok">Activa</span>':r.estado==='finalizada'?'<span class="pill p-mute">Finalizada</span>':`<span class="pill p-mute">${esc(r.estado||'')}</span>`;
-  return `<div class="pad" style="border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:14px">Borrar registros de prueba</b><button type="button" class="lnk" data-limpver="">Cerrar</button></div>
+  return `<div class="pad" style="border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:.875rem">Borrar registros de prueba</b><button type="button" class="lnk" data-limpver="">Cerrar</button></div>
     <p class="hint" style="margin:2px 0 8px">Borra todo lo que anotó (o marcaste vos) con esa rutina: asistencia, kg, carga y bienestar. Desaparece de los gráficos, la carga aguda/crónica y los PDF. No se puede deshacer.</p>
     <ul class="rg-l">${G.map(g=>`<li class="rg-r"><span class="rg-t" style="white-space:normal">${est(g.r)} <b>${esc(g.r?.nombre||'Sin rutina')}</b><br><small class="hint">${g.desde?fmtShort(g.desde)+(g.hasta!==g.desde?' al '+fmtShort(g.hasta):''):''} · ${g.c.map(([x,a,b])=>plural(x,a,b)).join(' · ')}</small></span>
       <span class="rg-a"><button type="button" class="btn sm danger" data-limpiar="${esc(g.rid)}" data-n="${g.l.length}">Borrar ${g.l.length}</button></span></li>`).join('')}</ul></div>`}
@@ -1676,7 +1676,7 @@ function asignarHTML(arg){
     ${p?`<p class="hint full">${plural((p.secciones||[]).length,'sección','secciones')} · ${nd} días. A cada entrenado le llegan solo las secciones de su posición (o todas si no tiene). Si paga menos estímulos que días, se arma una rotación semanal automática.</p>`:`<p class="hint full">Cada entrenado recibe una rutina en blanco con tantos días como estímulos paga, lista para completar desde Entregas.</p>`}
     ${grupos.length?`<div class="full actions">${grupos.map(g=>`<button class="chip" type="button" data-grp="${esc(g)}">Todo ${esc(g)}</button>`).join('')}</div>`:''}
     <input id="as-q" class="full search" placeholder="Buscar entrenado" value="${esc(arg.q||'')}" autocomplete="off">
-    <div class="full card" style="max-height:340px;overflow:auto"><ul class="alist">${list.map(e=>`<li><label style="display:flex;flex-direction:row;gap:10px;align-items:center;flex:1;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink);font-weight:500"><input type="checkbox" data-sel="${esc(e.id)}" ${sel.has(e.id)?'checked':''} style="width:auto">${esc(name(e))}</label><span class="meta">${e.grupo?esc(e.grupo)+' · ':''}${e.posicion?esc(e.posicion)+' · ':''}${e.estimulos}×</span></li>`).join('')}</ul></div>
+    <div class="full card" style="max-height:340px;overflow:auto"><ul class="alist">${list.map(e=>`<li><label style="display:flex;flex-direction:row;gap:10px;align-items:center;flex:1;text-transform:none;letter-spacing:0;font-size:.9375rem;color:var(--ink);font-weight:500"><input type="checkbox" data-sel="${esc(e.id)}" ${sel.has(e.id)?'checked':''} style="width:auto">${esc(name(e))}</label><span class="meta">${e.grupo?esc(e.grupo)+' · ':''}${e.posicion?esc(e.posicion)+' · ':''}${e.estimulos}×</span></li>`).join('')}</ul></div>
     <div class="full actions"><button class="btn pri" type="submit">Poner en cola (${sel.size})</button><button class="btn" type="button" data-close>Cancelar</button></div>
   </form>`;
 }
@@ -1735,7 +1735,7 @@ function imprimirHTML(){
     <div class="chips">${[['activa','Activas'],['cola','En cola'],['todas','Todas']].map(([k,l])=>`<button class="chip" data-prf="${k}" aria-pressed="${P.f===k}">${l}</button>`).join('')}</div>
     ${grupos.length?`<select id="pr-g" class="search" style="flex:0 1 200px"><option value="">Todos los grupos</option>${grupos.map(g=>`<option ${g===P.g?'selected':''}>${esc(g)}</option>`).join('')}</select>`:''}</div>
   <div class="actions" style="margin-bottom:10px;align-items:center"><button class="btn" data-prall="1">Seleccionar las ${list.length}</button><button class="btn" data-prnone="1">Ninguna</button><button class="btn pri" data-prgo="1" ${n?'':'disabled'} style="margin-left:auto">Descargar PDF (${n})</button></div>
-  <div class="card">${list.length?`<ul class="alist">${list.map(r=>{const e=S.ents[r.entrenadoId];return `<li><label style="display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer"><input type="checkbox" data-prsel="${esc(r._id)}" ${P.sel.has(r._id)?'checked':''}><span style="min-width:0"><b>${esc(name(e))}</b> <span class="pill ${r.estado==='activa'?'p-ok':'p-warn'}">${r.estado==='activa'?'Activa':'En cola'}</span><br><span class="hint">${esc(r.nombre||'Rutina')} · ${diasDe(r)} días${e.grupo?' · '+esc(e.grupo):''}</span></span></label><button class="btn" style="padding:5px 8px;font-size:13px" data-pdf="${esc(r._id)}">PDF</button></li>`}).join('')}</ul>`:'<div class="empty">No hay rutinas con ese filtro.</div>'}</div>`;
+  <div class="card">${list.length?`<ul class="alist">${list.map(r=>{const e=S.ents[r.entrenadoId];return `<li><label style="display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer"><input type="checkbox" data-prsel="${esc(r._id)}" ${P.sel.has(r._id)?'checked':''}><span style="min-width:0"><b>${esc(name(e))}</b> <span class="pill ${r.estado==='activa'?'p-ok':'p-warn'}">${r.estado==='activa'?'Activa':'En cola'}</span><br><span class="hint">${esc(r.nombre||'Rutina')} · ${diasDe(r)} días${e.grupo?' · '+esc(e.grupo):''}</span></span></label><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-pdf="${esc(r._id)}">PDF</button></li>`}).join('')}</ul>`:'<div class="empty">No hay rutinas con ese filtro.</div>'}</div>`;
 }
 function reportesHTML(P){
   const ms=[...new Set([...mesesList(),...S.regs.map(r=>(r.fecha||'').slice(0,7)).filter(Boolean)])].filter(k=>k<=curMes()).sort().reverse();if(!P.mes||!ms.includes(P.mes))P.mes=ms.find(k=>k<curMes())||ms[0];
@@ -1782,7 +1782,7 @@ function copiarHTML(arg){
   const lbl={activa:['Activa','p-ok'],cola:['En cola','p-warn'],finalizada:['Finalizada','p-mute']};
   return `<p class="hint">Elegí la rutina que querés copiar para <b>${esc(name(dest))}</b>. Se crea una copia nueva en su cola: la rutina original no se modifica.</p>
   <input id="cp-q" class="search" placeholder="Buscar por entrenado o nombre de rutina" value="${esc(arg.q||'')}" autocomplete="off">
-  <div class="card">${list.length?`<ul class="alist">${list.map(r=>{const e=S.ents[r.entrenadoId];const l=lbl[r.estado]||[r.estado,'p-mute'];return `<li><span class="nm" style="white-space:normal"><b>${esc(name(e))}</b> <span class="pill ${l[1]}">${l[0]}</span><br><span class="hint">${esc(r.nombre||'Rutina')} · ${diasDe(r)} días · ${plural((r.secciones||[]).length,'sección','secciones')}${r.fechaEntrega?' · '+fmtShort(r.fechaEntrega):''}</span></span><button class="btn pri" style="padding:5px 10px;font-size:13px" data-usar="${esc(r._id)}">Usar esta</button></li>`}).join('')}</ul>`:`<div class="empty">${S.rutinas.length?'No hay rutinas que coincidan.':'Todavía no hay rutinas de otros entrenados.'}</div>`}</div>
+  <div class="card">${list.length?`<ul class="alist">${list.map(r=>{const e=S.ents[r.entrenadoId];const l=lbl[r.estado]||[r.estado,'p-mute'];return `<li><span class="nm" style="white-space:normal"><b>${esc(name(e))}</b> <span class="pill ${l[1]}">${l[0]}</span><br><span class="hint">${esc(r.nombre||'Rutina')} · ${diasDe(r)} días · ${plural((r.secciones||[]).length,'sección','secciones')}${r.fechaEntrega?' · '+fmtShort(r.fechaEntrega):''}</span></span><button class="btn pri" style="padding:5px 10px;font-size:.8125rem" data-usar="${esc(r._id)}">Usar esta</button></li>`}).join('')}</ul>`:`<div class="empty">${S.rutinas.length?'No hay rutinas que coincidan.':'Todavía no hay rutinas de otros entrenados.'}</div>`}</div>
   <div class="actions"><button class="btn" type="button" data-close>Cancelar</button></div>`;
 }
 function bindCopiar(arg){
@@ -2486,7 +2486,7 @@ function agendaFichaHTML(e){const ed=S.agEd===e.id,P=partidosDe(e.id);
   const av=agAvisos(e,P);
   return `<div class="card" id="ag-card"><div class="pad" style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><div><b>Semana del jugador</b><p class="hint">Carga planificada por día (minutos × esfuerzo). Total semanal (semana de carga): <b>${tot.reduce((a,b)=>a+b,0)}</b>. Tus días se ajustan al tipo de semana de la temporada: choque ×1,25, regenerativo ×0,6, transición ×0,4, introductorio ×0,7${P.length?' · el partido suma solo en semanas con fecha':''}.</p></div><button class="btn" type="button" data-ag="edit">Editar semana</button></div>
     <div class="pad" style="padding-top:0">${grid}</div>
-    <div class="pad" style="border-top:1px solid var(--line)"><div class="lbl" style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Carga real por actividad · la raya es lo planificado</div>${bars}
+    <div class="pad" style="border-top:1px solid var(--line)"><div class="lbl" style="font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Carga real por actividad · la raya es lo planificado</div>${bars}
       <div class="ag-ley">${ACT_K.map(k=>`<span><i style="background:${ACT[k][1]}"></i>${ACT[k][0]}</span>`).join('')}</div>
       ${av.length?`<ul class="ag-av">${av.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div></div>`}
 function agLeer(){const c=$('#ag-card');if(!c||!S.agDraft)return;c.querySelectorAll('.ag-row').forEach(r=>{const a=S.agDraft[+r.dataset.r];if(!a)return;r.querySelectorAll('[data-f]').forEach(i=>{const f=i.dataset.f;a[f]=f==='wd'||f==='min'||f==='rpe'?(i.value===''?'':Number(i.value)):i.value.trim()})})}

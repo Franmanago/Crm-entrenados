@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="text-scale" content="scale">
 <title>entrená.</title>
 <meta name="theme-color" content="#F3F4F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C0F0E" media="(prefers-color-scheme: dark)">
@@ -13,18 +14,20 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="estilos.css?v=20261204a">
+<link rel="stylesheet" href="estilos.css?v=20261204b">
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in"><img src="icono.svg" alt="" width="132" height="132"><span class="sp-w">entrená<i>.</i></span></div></div>
 <script>window.splashOff=function(){var s=document.getElementById('splash');if(!s||s.dataset.off)return;s.dataset.off=1;var mn=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)?0:700;var t=Math.max(0,mn-(Date.now()-window.__sp0));setTimeout(function(){s.classList.add('off');setTimeout(function(){s.remove()},450)},t)};window.__sp0=Date.now();setTimeout(window.splashOff,7000);</script>
 <div id="login" class="login" hidden>
-  <form id="login-form" class="card">
-    <h1><img src="icono.svg" alt=""><span>entrená<i>.</i></span></h1>
+  <form id="login-form" class="card" method="post">
+    <h1><img src="icono.svg" alt="" width="34" height="34"><span>entrená<i>.</i></span></h1>
     <p class="hint">Entrá con el mail y la contraseña de tu usuario de Supabase.</p>
-    <input id="login-email" type="email" autocomplete="username" placeholder="Mail" required>
-    <input id="login-pass" type="password" autocomplete="current-password" placeholder="Contraseña" required>
-    <div id="login-msg" class="banner" hidden></div>
+    <label class="lf" for="login-email">Mail</label>
+    <input id="login-email" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required>
+    <label class="lf" for="current-password">Contraseña</label>
+    <div class="pw"><input id="current-password" name="password" type="password" autocomplete="current-password" enterkeyhint="go" required><button type="button" class="pw-v" aria-pressed="false" aria-controls="current-password">Mostrar</button></div>
+    <div id="login-msg" class="banner" role="alert" hidden></div>
     <button class="btn pri" type="submit">Entrar</button>
   </form>
 </div>
@@ -32,14 +35,14 @@
 
 
 <header class="top"><div class="wrap">
-  <div class="brand"><img src="icono.svg" alt=""><span>entrená<i>.</i></span></div>
+  <div class="brand"><img src="icono.svg" alt="" width="30" height="30"><span>entrená<i>.</i></span></div>
   <nav class="tabs" aria-label="Secciones">
-    <button data-view="panel" aria-current="page">Panel</button>
-    <button data-view="lista">Entrenados</button>
-    <button data-view="calendario">Calendario</button>
-    <button data-view="rutinas">Rutinas</button>
-    <button data-view="equipos">Equipos</button>
-    <button data-view="ajustes">Ajustes</button>
+    <button type="button" data-view="panel" aria-current="page"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Panel</span></button>
+    <button type="button" data-view="lista"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg><span>Entrenados</span></button>
+    <button type="button" data-view="calendario"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+    <button type="button" data-view="rutinas"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg><span>Rutinas</span></button>
+    <button type="button" data-view="equipos"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18M3.5 9h17M3.5 15h17"/></svg><span>Equipos</span></button>
+    <button type="button" data-view="ajustes"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ajustes</span></button>
   </nav>
   <div class="date" id="today"></div>
   <div class="user"><button type="button" class="av" popovertarget="umenu" aria-label="Cuenta"><span id="user-ini">·</span></button><div id="umenu" class="pmenu um-p" popover="auto" aria-label="Cuenta"><span id="user-mail"></span><button type="button" data-guia="inicio">Guía de uso</button><button id="logout" type="button">Salir</button></div></div>
@@ -54,7 +57,7 @@
   <section id="v-equipos" hidden></section>
   <section id="v-ajustes" hidden></section>
 </main>
-<button class="fab" id="fab" aria-label="Nuevo entrenado"><span class="fab-i" aria-hidden="true">+</span><span class="fab-t">Nuevo entrenado</span></button>
+<button type="button" class="fab" id="fab" aria-label="Nuevo entrenado"><span class="fab-i" aria-hidden="true">+</span><span class="fab-t">Nuevo entrenado</span></button>
 <dialog id="overlay" class="overlay" aria-label="Detalle"></dialog>
 <div role="region" aria-label="Avisos"><div id="toast" class="toast" popover="manual" hidden></div></div>
 
@@ -62,9 +65,9 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="db.js?v=20261128d"></script>
-<script src="pdffonts.js?v=20261128d"></script>
-<script src="rutinapdf.js?v=20261128d"></script>
-<script src="app.js?v=20261204a"></script>
+<script src="db.js?v=20261204b"></script>
+<script src="pdffonts.js?v=20261204b"></script>
+<script src="rutinapdf.js?v=20261204b"></script>
+<script src="app.js?v=20261204b"></script>
 </body>
 </html>
