@@ -1498,9 +1498,18 @@ function fichaRutinasHTML(e){
   ${testsFichaHTML(e)}
   <div class="card"><div class="pad" style="padding-bottom:4px"><b>Marcas (RM)</b><p class="hint">Los kg de los ejercicios con % se calculan con estas marcas, redondeando a ${S.cfg.redondeo||2.5} kg. Los grises se calculan solos.</p></div>
     <form id="rmf" class="pad form cols3" style="padding-top:6px">${(S.cfg.rmDefs||[]).map(d=>{const own=(e.rm||{})[d.mov];const der=!own&&rmValue(e,d.mov);return `<label>${esc(titleCase(d.mov))}<input data-rm="${esc(d.mov)}" type="number" min="0" step="0.5" value="${esc(own??'')}" placeholder="${der?String(+der.toFixed(1)):''}"></label>`}).join('')}
-      <div class="full actions"><button class="btn" type="submit">Guardar marcas</button></div></form></div>
+      <div class="full actions"><button class="btn" type="submit">Guardar marcas</button></div></form>${rmCambiosHTML(e)}</div>
   ${logrosFichaHTML(e)}`;
 }
+/* ----- máximos que cargó el entrenado desde su link (rmHist, por:'entrenado'): se ven acá y se pueden deshacer ----- */
+function rmCambiosHTML(e){const H=(Array.isArray(e.rmHist)?e.rmHist:[]).map((h,i)=>({...h,i})).filter(h=>h.por==='entrenado').slice(-6).reverse();if(!H.length)return '';
+  const nf=v=>String(v).replace('.',',');
+  return `<div class="pad" style="border-top:1px solid var(--line)"><b style="font-size:.9rem">Cargados por ${esc(titleCase(String(e.nombre||'').split(' ')[0]||'el entrenado'))} desde su link</b>
+    <ul class="alist" style="margin:6px 0 0">${H.map(h=>{const vig=Number((e.rm||{})[h.mov])===Number(h.kg);return `<li><span class="nm">${esc(titleCase(h.mov))}: <b>${nf(h.kg)} kg</b></span><span class="meta">${fmtShort(h.f)} · ${h.ant!=null&&h.ant!==''?'antes '+nf(h.ant)+' kg':'no tenía'}</span>${vig?`<button type="button" class="x-sm" data-rmrev="${h.i}">${h.ant!=null&&h.ant!==''?'Volver a '+nf(h.ant):'Quitar'}</button>`:''}</li>`}).join('')}</ul></div>`}
+/* guarda las marcas y deja en rmHist lo que cambió el entrenador, así el entrenado ve la diferencia */
+async function guardarRmCoach(e,rm,msg){const ant=e.rm||{},hoy=iso(today()),H=(Array.isArray(e.rmHist)?e.rmHist:[]).slice();
+  new Set([...Object.keys(ant),...Object.keys(rm)]).forEach(k=>{const a=Number(ant[k])||0,n=Number(rm[k])||0;if(a!==n)H.push({mov:k,kg:n||null,ant:a||null,f:hoy,por:'entrenador'})});
+  if(await write(()=>S.db.collection('entrenados').doc(e.id).update({rm,rmHist:H.slice(-100)}))){e.rm=rm;e.rmHist=H.slice(-100);toast(msg);return true}return false}
 /* ----- logros (Habilidades) y consentimiento: se ven en el link del entrenado, en Mis marcas ----- */
 function logrosFichaHTML(e){const L=Array.isArray(e.logros)?e.logros:[],C=(S.cfgRaw||{}).consentimiento||{},ok=e.consent&&C.on&&String(e.consent.v)===String(C.v||'1');
   return `<div class="card" id="lg-card"><div class="pad" style="padding-bottom:4px"><b>Logros</b><p class="hint">Metas de habilidad que el entrenado ve en su link (Mis marcas → Habilidades). Tildá cuando lo logre.</p></div>
@@ -1623,7 +1632,9 @@ function bindFichaRutinas(e){
   const gen=$('#portal-gen');if(gen)gen.addEventListener('click',async()=>{if(await ensureToken(e)){toast('Link creado');renderSheet()}});
   const agc=$('#ag-card');if(agc)agc.addEventListener('click',ev=>agClick(e,ev));
   const rmf=$('#rmf');if(rmf)rmf.addEventListener('submit',async ev=>{ev.preventDefault();const rm={};rmf.querySelectorAll('[data-rm]').forEach(i=>{const v=Number(i.value);if(v>0)rm[i.dataset.rm]=v});
-    if(await write(()=>S.db.collection('entrenados').doc(e.id).update({rm})))toast('Marcas guardadas')});
+    await guardarRmCoach(e,rm,'Marcas guardadas')});
+  const rmc=rmf&&rmf.closest('.card');if(rmc)rmc.addEventListener('click',async ev=>{const b=ev.target.closest('[data-rmrev]');if(!b)return;const h=(e.rmHist||[])[Number(b.dataset.rmrev)];if(!h)return;
+    const rm={...(e.rm||{})};if(h.ant!=null&&h.ant!=='')rm[h.mov]=Number(h.ant);else delete rm[h.mov];if(await guardarRmCoach(e,rm,'Listo: '+titleCase(h.mov)+' volvió al valor anterior'))renderSheet()});
   bindLogros(e);
 }
 
