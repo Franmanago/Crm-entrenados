@@ -1700,12 +1700,15 @@ function asignarHTML(arg){
     ${grupos.length?`<div class="full actions">${grupos.map(g=>`<button class="chip" type="button" data-grp="${esc(g)}">Todo ${esc(g)}</button>`).join('')}</div>`:''}
     <input id="as-q" class="full search" placeholder="Buscar entrenado" value="${esc(arg.q||'')}" autocomplete="off">
     <div class="full card" style="max-height:340px;overflow:auto"><ul class="alist">${list.map(e=>`<li><label style="display:flex;flex-direction:row;gap:10px;align-items:center;flex:1;text-transform:none;letter-spacing:0;font-size:.9375rem;color:var(--ink);font-weight:500"><input type="checkbox" data-sel="${esc(e.id)}" ${sel.has(e.id)?'checked':''} style="width:auto">${esc(name(e))}</label><span class="meta">${e.grupo?esc(e.grupo)+' · ':''}${e.posicion?esc(e.posicion)+' · ':''}${e.estimulos}×${p&&sel.has(e.id)?(()=>{const x=seccionesPara(p,e),n=diasDe({secciones:x.secs}),est=Number(e.estimulos)||0;return ' → '+n+' días'+(est&&est<n?' (rotación)':'')})():''}</span></li>`).join('')}</ul></div>
-    <div class="full actions"><button class="btn pri" type="submit">Poner en cola (${sel.size})</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    ${p?`<label class="av-g full"><input type="checkbox" id="as-ya" ${arg.ya?'checked':''}> Entregar ya (si no, quedan en cola en Entregas y las entregás una por una). Cierra la rutina propia activa de cada uno; el plan de pista del equipo sigue.</label>`:''}
+    ${(()=>{const sus=[...sel].map(id=>S.ents[id]).filter(e=>e&&!isAct(e));return sus.length?`<p class="pill p-warn full">No activos (no reciben nada): ${sus.map(e=>esc(name(e))).join(', ')}</p>`:''})()}
+    <div class="full actions"><button class="btn pri" type="submit">${arg.ya&&p?'Entregar':'Poner en cola'} (${sel.size})</button><button class="btn" type="button" data-close>Cancelar</button></div>
   </form>`;
 }
 function bindAsignar(arg){
   const f=$('#asf');
-  const keep=()=>{arg.nom=$('#as-nom').value;arg.f=$('#as-f').value};
+  const keep=()=>{arg.nom=$('#as-nom').value;arg.f=$('#as-f').value;const y=$('#as-ya');if(y)arg.ya=y.checked};
+  {const y=$('#as-ya');if(y)y.addEventListener('change',()=>{keep();renderSheet()})}
   $('#as-p').addEventListener('change',()=>{arg.pid=$('#as-p').value;arg.nom=undefined;arg.f=$('#as-f').value;renderSheet()});
   $('#as-q').addEventListener('input',()=>{keep();arg.q=$('#as-q').value;const p=$('#as-q').selectionStart;renderSheet();const n=$('#as-q');n.focus();n.setSelectionRange(p,p)});
   f.addEventListener('change',ev=>{const c=ev.target.closest('[data-sel]');if(c){c.checked?arg.sel.add(c.dataset.sel):arg.sel.delete(c.dataset.sel);keep();f.querySelector('button[type=submit]').textContent=`Poner en cola (${arg.sel.size})`}});
@@ -1714,7 +1717,7 @@ function bindAsignar(arg){
     const pv=$('#as-p').value;const p=pv?S.plantillas[pv]:{nombre:'Rutina',secciones:null,duracionSemanas:4};if(!arg.sel.size){toast('Elegí al menos un entrenado');return}
     let n=0;
     for(const id of arg.sel){
-      const e=S.ents[id];
+      const e=S.ents[id];if(!e||!isAct(e))continue;
       if(!p.secciones){const doc={entrenadoId:id,nombre:arg.nom||'Rutina',estado:'cola',fechaSugerida:arg.f||iso(today()),duracionSemanas:4,secciones:[newSeccion(Number(e.estimulos)||3)],plantillaId:'',notas:'',controlCarga:false,bienestar:false,creada:Date.now()};
         if(await write(()=>S.db.collection('rutinas').add(doc)))n++;continue}
       const {secs}=seccionesPara(p,e);
@@ -1723,9 +1726,12 @@ function bindAsignar(arg){
       if(p.ajusteWellness)doc.ajusteWellness=true;
       const uniforme=!varsDe(p.secciones).length&&new Set((p.secciones||[]).map(s=>(s.dias||[]).length)).size<=1;
       if(uniforme&&p.distribucion&&p.distribucion.length)doc.distribucion=clone(p.distribucion);else{const rot=rotacion(diasDe(doc),Number(e.estimulos),doc.duracionSemanas);if(rot)doc.distribucion=rot}
-      if(await write(()=>S.db.collection('rutinas').add(doc)))n++;
+      if(arg.ya){const t=iso(today());doc.estado='activa';doc.fechaEntrega=t;
+        for(const a of rutDe(id).filter(x=>x.estado==='activa'&&!x.equipo))await write(()=>S.db.collection('rutinas').doc(a._id).update({estado:'finalizada',fechaFin:t}))}
+      if(await write(()=>S.db.collection('rutinas').add(doc))){n++;
+        if(arg.ya){await ensureToken(e);await write(()=>S.db.collection('entrenados').doc(id).update({ultRutina:iso(today()),modalidad:'Periodizada'}));await addHist(id,'Rutina',`Entregada: ${doc.nombre||'Rutina'}`)}}
     }
-    toast(`${plural(n,'rutina puesta','rutinas puestas')} en cola`);closeSheet();
+    toast(arg.ya?`${plural(n,'rutina entregada','rutinas entregadas')}`:`${plural(n,'rutina puesta','rutinas puestas')} en cola`);closeSheet();
   });
 }
 
@@ -3277,7 +3283,7 @@ function bindEqImp(a){const ov=$('#overlay');const q=(S.equipos||[]).find(x=>x._
     R.tipo='equipo';R.equipoId=q._id;R.creada=Date.now();const ref=S.db.collection('plantillas').doc();
     if(!await write(()=>ref.set(R)))return;S.plantillas[ref.id]=R;
     const sel=new Set((q.jugadores||[]).filter(id=>S.ents[id]&&isAct(S.ents[id])));
-    toast('Plantilla «'+R.nombre+'» guardada');openSheet('__asig','edit',{pid:ref.id,sel,nom:R.nombre})}}
+    toast('Plantilla «'+R.nombre+'» guardada');openSheet('__asig','edit',{pid:ref.id,sel:new Set((q.jugadores||[]).filter(id=>S.ents[id])),nom:R.nombre,ya:true})}}
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-eqia]');if(!b)return;openSheet('__eqimp','ver',{eq:b.dataset.eqia})});
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-tpent],[data-tppdf],[data-epform],[data-protos]');if(!b)return;const D=b.dataset;
   if(D.protos!=null){openSheet('__prot','ver',{});return}
