@@ -635,6 +635,7 @@ function renderAjustes(){
     <label class="full">Texto del aviso de rutina<textarea id="av-r" rows="3">${esc(c.avisos.rutina)}</textarea></label>
     <div class="full actions"><button class="btn pri" type="submit">Guardar avisos</button></div>
   </form>
+  ${linkAjustesHTML()}
   <h2 class="sec">Períodos de renovación de rutina</h2>
   <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Período</th><th>Días del mes</th></tr></thead><tbody>
   <tr><td>Periodo A</td><td>1 – 5</td></tr><tr><td>Periodo B</td><td>6 – 15</td></tr><tr><td>Periodo C</td><td>16 – 22</td></tr><tr><td>Periodo D</td><td>23 – 31</td></tr></tbody></table></div></div>`;
@@ -649,6 +650,7 @@ function renderAjustes(){
       pago:$('#av-p').value.trim()||AVISOS_DEF.pago,rutina:$('#av-r').value.trim()||AVISOS_DEF.rutina,alias:$('#av-al').value.trim(),banco:$('#av-bco').value.trim(),wa:$('#av-wa').value.replace(/[^\d+]/g,''),gyms:Object.fromEntries([...document.querySelectorAll('[data-avg]')].map(x=>[x.dataset.avg,x.checked]))};
     if(await write(()=>S.db.doc('config/general').set({...S.cfgRaw,avisos:av})))toast('Avisos guardados');
   });
+  bindLinkAjustes();
   const readDefs=()=>[...document.querySelectorAll('#rmdefs tbody tr')].map(tr=>{const mov=tr.querySelector('[data-rd=mov]').value.trim().toUpperCase();const base=tr.querySelector('[data-rd=base]').value;const f=Number(tr.querySelector('[data-rd=factor]').value);return mov?{mov,...(base&&base!==mov?{base,factor:f||1}:{})}:null}).filter(Boolean);
   $('#rd-add').addEventListener('click',()=>{S.cfg.rmDefs=[...readDefs(),{mov:''}];renderAjustes()});
   $('#cfgr').addEventListener('click',ev=>{const b=ev.target.closest('[data-rddel]');if(b){const d=readDefs();d.splice(Number(b.dataset.rddel),1);S.cfg.rmDefs=d;renderAjustes()}});
@@ -658,6 +660,31 @@ function renderAjustes(){
     if(await write(()=>S.db.doc('config/general').set({...S.cfgRaw,...nc})))toast('Ajustes guardados');
   });
 }
+
+/* ----- Ajustes · link del entrenado: novedades (para todos, un equipo o una persona) y consentimiento ----- */
+const novPara=p=>!p||p==='todos'?'Para todos':p.startsWith('eq:')?((S.equipos||[]).find(q=>q._id===p.slice(3))?.nombre||'Equipo borrado'):p.startsWith('ent:')?(S.ents[p.slice(4)]?name(S.ents[p.slice(4)]):'Entrenado borrado'):p;
+function linkAjustesHTML(){const raw=S.cfgRaw||{},C=raw.consentimiento||{},N=(raw.novedades||[]).slice().sort((a,b)=>(b.f||'').localeCompare(a.f||''));
+  const ents=Object.values(S.ents).filter(isAct).sort((a,b)=>name(a).localeCompare(name(b)));
+  return `<h2 class="sec">Link del entrenado: novedades y consentimiento</h2>
+  <form class="card pad form" id="cfgn"><p class="hint full" style="margin:0">Las novedades aparecen en el inicio del link y en la pestaña Novedades durante 60 días. Podés mandarlas a todos, a un equipo o a una persona.</p>
+    <label>Título<input id="nv-t" maxlength="80" placeholder="Ej: Feriado 8/12: no hay clases"></label>
+    <label>Para<select id="nv-p"><option value="todos">Todos</option>${(S.equipos||[]).length?`<optgroup label="Equipos">${S.equipos.map(q=>`<option value="eq:${esc(q._id)}">${esc(q.nombre||'Equipo')}</option>`).join('')}</optgroup>`:''}<optgroup label="Una persona">${ents.map(e=>`<option value="ent:${esc(e.id)}">${esc(name(e))}</option>`).join('')}</optgroup></select></label>
+    <label class="full">Texto<textarea id="nv-x" rows="3" maxlength="600" placeholder="Lo que ve al tocar «Leer más»"></textarea></label>
+    <div class="full actions"><button class="btn pri" type="submit">Publicar novedad</button></div>
+    ${N.length?`<ul class="alist full" style="margin:4px 0 0">${N.map(n=>`<li><span class="nm">${esc(n.t)}</span><span class="meta">${fmtShort(n.f)} · ${esc(novPara(n.para))}</span><button type="button" class="x-sm" data-nvdel="${esc(n.id)}">Borrar</button></li>`).join('')}</ul>`:''}</form>
+  <form class="card pad form" id="cfgc"><label class="plan-on full"><input type="checkbox" id="cs-on" ${C.on?'checked':''}> <span><b>Pedir consentimiento</b> a los entrenados: lo aceptan una sola vez desde su link. Si cambiás el texto, lo tienen que volver a aceptar.</span></label>
+    <label class="full">Texto del consentimiento<textarea id="cs-x" rows="5" placeholder="Ej: Declaro que estoy en condiciones de salud para hacer actividad física…">${esc(C.texto||'')}</textarea></label>
+    <div class="full actions"><button class="btn pri" type="submit">Guardar consentimiento</button></div></form>`}
+function bindLinkAjustes(){const fn=$('#cfgn'),fc=$('#cfgc');if(!fn)return;
+  fn.addEventListener('submit',async ev=>{ev.preventDefault();const t=$('#nv-t').value.trim(),x=$('#nv-x').value.trim();if(!t){toast('Poné un título');$('#nv-t').focus();return}
+    const raw=S.cfgRaw||{},nv=[...(raw.novedades||[]),{id:Date.now().toString(36),f:iso(today()),t,x,para:$('#nv-p').value}].sort((a,b)=>(b.f||'').localeCompare(a.f||'')).slice(0,60);
+    if(await write(()=>S.db.doc('config/general').set({...raw,novedades:nv})))toast('Novedad publicada')});
+  fn.addEventListener('click',async ev=>{const d=ev.target.closest('[data-nvdel]');if(!d)return;const raw=S.cfgRaw||{};
+    if(await write(()=>S.db.doc('config/general').set({...raw,novedades:(raw.novedades||[]).filter(n=>n.id!==d.dataset.nvdel)})))toast('Novedad borrada')});
+  fc.addEventListener('submit',async ev=>{ev.preventDefault();const raw=S.cfgRaw||{},C=raw.consentimiento||{},texto=$('#cs-x').value.trim(),on=$('#cs-on').checked;
+    if(on&&!texto){toast('Escribí el texto del consentimiento');$('#cs-x').focus();return}
+    const v=texto!==(C.texto||'')?Date.now().toString(36):(C.v||Date.now().toString(36));
+    if(await write(()=>S.db.doc('config/general').set({...raw,consentimiento:{on,texto,v}})))toast(on?'Consentimiento guardado':'Consentimiento desactivado')})}
 
 /* ---------- FICHA ---------- */
 let openId=null,sheetMode='ver',sheetArg=null,bulk=null;
@@ -1471,8 +1498,20 @@ function fichaRutinasHTML(e){
   ${testsFichaHTML(e)}
   <div class="card"><div class="pad" style="padding-bottom:4px"><b>Marcas (RM)</b><p class="hint">Los kg de los ejercicios con % se calculan con estas marcas, redondeando a ${S.cfg.redondeo||2.5} kg. Los grises se calculan solos.</p></div>
     <form id="rmf" class="pad form cols3" style="padding-top:6px">${(S.cfg.rmDefs||[]).map(d=>{const own=(e.rm||{})[d.mov];const der=!own&&rmValue(e,d.mov);return `<label>${esc(titleCase(d.mov))}<input data-rm="${esc(d.mov)}" type="number" min="0" step="0.5" value="${esc(own??'')}" placeholder="${der?String(+der.toFixed(1)):''}"></label>`}).join('')}
-      <div class="full actions"><button class="btn" type="submit">Guardar marcas</button></div></form></div>`;
+      <div class="full actions"><button class="btn" type="submit">Guardar marcas</button></div></form></div>
+  ${logrosFichaHTML(e)}`;
 }
+/* ----- logros (Habilidades) y consentimiento: se ven en el link del entrenado, en Mis marcas ----- */
+function logrosFichaHTML(e){const L=Array.isArray(e.logros)?e.logros:[],C=(S.cfgRaw||{}).consentimiento||{},ok=e.consent&&C.on&&String(e.consent.v)===String(C.v||'1');
+  return `<div class="card" id="lg-card"><div class="pad" style="padding-bottom:4px"><b>Logros</b><p class="hint">Metas de habilidad que el entrenado ve en su link (Mis marcas → Habilidades). Tildá cuando lo logre.</p></div>
+    ${L.length?`<ul class="alist" style="margin:0">${L.map((l,i)=>`<li><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0"><input type="checkbox" data-lgok="${i}" ${l.f?'checked':''}><span class="nm">${esc(l.n)}</span></label><span class="meta">${l.f?'logrado el '+fmtShort(l.f):'en proceso'}</span><button type="button" class="x-sm" data-lgdel="${i}">Quitar</button></li>`).join('')}</ul>`:''}
+    <form id="lg-f" class="pad" style="display:flex;gap:8px;flex-wrap:wrap"><input id="lg-n" class="search" style="flex:1 1 220px" placeholder="Ej: 10 dominadas estrictas" maxlength="80"><button class="btn" type="submit">+ Logro</button></form>
+    ${C.on?`<div class="pad" style="border-top:1px solid var(--line)"><span class="pill ${ok?'p-ok':'p-warn'}">${ok?'Consentimiento aceptado el '+fmtShort(e.consent.fecha):e.consent?'Tiene que volver a aceptar el consentimiento (cambiaste el texto)':'Consentimiento pendiente'}</span></div>`:''}</div>`}
+function bindLogros(e){const c=$('#lg-card');if(!c)return;const L=()=>(Array.isArray(e.logros)?e.logros:[]).map(x=>({...x}));
+  const save=async(arr,msg)=>{if(await write(()=>S.db.collection('entrenados').doc(e.id).update({logros:arr}))){e.logros=arr;toast(msg);renderSheet()}};
+  c.addEventListener('change',ev=>{const k=ev.target.closest('[data-lgok]');if(!k)return;const a=L(),i=Number(k.dataset.lgok);a[i].f=k.checked?iso(today()):null;save(a,k.checked?'Logro marcado':'Logro en proceso')});
+  c.addEventListener('click',ev=>{const d=ev.target.closest('[data-lgdel]');if(!d)return;const a=L();a.splice(Number(d.dataset.lgdel),1);save(a,'Logro quitado')});
+  $('#lg-f').addEventListener('submit',ev=>{ev.preventDefault();const n=$('#lg-n').value.trim();if(!n){$('#lg-n').focus();return}save([...L(),{n,f:null}],'Logro agregado')})}
 function cargaFichaHTML(e,a){
   const regs=S.regs.filter(r=>r.entrenadoId===e.id);
   const hayC=regs.some(r=>r.tipo==='carga'),hayB=regs.some(r=>r.tipo==='bien');
@@ -1585,6 +1624,7 @@ function bindFichaRutinas(e){
   const agc=$('#ag-card');if(agc)agc.addEventListener('click',ev=>agClick(e,ev));
   const rmf=$('#rmf');if(rmf)rmf.addEventListener('submit',async ev=>{ev.preventDefault();const rm={};rmf.querySelectorAll('[data-rm]').forEach(i=>{const v=Number(i.value);if(v>0)rm[i.dataset.rm]=v});
     if(await write(()=>S.db.collection('entrenados').doc(e.id).update({rm})))toast('Marcas guardadas')});
+  bindLogros(e);
 }
 
 /* ----- entregar / posponer ----- */
