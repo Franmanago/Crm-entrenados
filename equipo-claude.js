@@ -199,7 +199,11 @@
     const as=v.querySelector('.btn.pri[data-asignar=""]');if(as&&!as.parentElement.querySelector('[data-iqopen]'))as.after(mk('Copiar equipo para Claude'));
     v.querySelectorAll('[data-editplant]').forEach(x=>{const wrap=x.parentElement;if(wrap&&!wrap.querySelector('[data-iqopen]'))x.before(mk('Para Claude',x.dataset.editplant,true))})}
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-iqopen]');if(!b)return;ev.preventDefault();ev.stopPropagation();abrir(b.dataset.iqopen)},true);
-  window.IQ={abrir:(op)=>abrir('',op||{})};
+  /* arma el texto sin abrir la hoja (la usa Equipos → «Gimnasio con Claude», que ya está dentro de un diálogo) */
+  async function preparar(op){op=op||{};D=null;await cargar();
+    A={base:'act',g:op.titulo||'',sel:new Set((op.jugadores||[]).filter(id=>D.ents[id]&&isAct(D.ents[id]))),q:'',ctx:op.ctx||'',partidos:[],sem:op.sem||4,dias:op.dias||'',extra:op.extra||''};
+    if(!A.sel.size)throw new Error('El equipo no tiene jugadores activos.');return texto()}
+  window.IQ={abrir:(op)=>abrir('',op||{}),preparar};
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#iq-ov')&&!$('#iq-ov').hidden)cerrar()});
   const v=$('#v-rutinas');if(v){new MutationObserver(inyectar).observe(v,{childList:true,subtree:true});inyectar()}
 })();

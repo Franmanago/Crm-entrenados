@@ -3256,14 +3256,21 @@ function tCtxTxt(t){if(!t)return '';const W=t.semanas||[];let h=tSemHoy(t);if(h=
   L.push('La pista (carrera y sprint) se entrega aparte desde la temporada: armá solo el gimnasio y ubicá la sesión más exigente lejos del partido.');return L.join('\n')}
 function eqImpHTML(a){const q=(S.equipos||[]).find(x=>x._id===a.eq)||{};
   return `<form id="eif" class="form pad"><p class="hint full"><b>1.</b> Copiá el pedido y pegalo en el proyecto de Claude. <b>2.</b> Pegá acá el bloque que te devuelve. Se guarda como plantilla de equipo y se abre «Asignar» con el plantel de ${esc(q.nombre||'el equipo')} ya elegido: a cada uno le llega su posición y sus días.</p>
-    <div class="full actions"><button class="btn" type="button" data-eicopy>1. Copiar pedido para Claude</button></div>
+    <div class="full actions"><button class="btn" type="button" data-eicopy ${a.pedido?'':'disabled'}>${a.pedido?'1. Copiar pedido para Claude':a.pErr?'No se pudo armar el pedido':'Armando el pedido…'}</button></div>
+    ${a.pErr?`<p class="hint full">${esc(a.pErr)}</p>`:''}${a.verP?`<label class="full">Pedido (si no se copió, seleccioná todo y copialo)<textarea id="ei-ped" rows="6" readonly>${esc(a.pedido||'')}</textarea></label>`:''}
     <label class="full">2. Respuesta de Claude<textarea id="ei-txt" rows="8" placeholder="Pegá acá todo el bloque de código que te dio Claude">${esc(a.txt||'')}</textarea></label>
     <p class="hint full" id="ei-msg" role="alert">${esc(a.err||'')}</p>
     <div class="full actions"><span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Crear plantilla y asignar</button></div></form>`}
 function bindEqImp(a){const ov=$('#overlay');const q=(S.equipos||[]).find(x=>x._id===a.eq);
   ov.onclick=ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){closeSheet();return}
-    if(ev.target.closest('[data-eicopy]')){a.txt=$('#ei-txt').value;if(!window.IQ){toast('Recargá la app para usar esta opción');return}const t=tempDe(q._id);
-      window.IQ.abrir({jugadores:q.jugadores||[],titulo:q.nombre,extra:tCtxTxt(t),ctx:`Rutina de gimnasio del equipo ${q.nombre} para las próximas semanas, siguiendo la temporada.`})}};
+    if(ev.target.closest('[data-eicopy]')&&a.pedido){a.txt=$('#ei-txt').value;
+      /* copia dentro del diálogo: fuera de él la página está bloqueada y el respaldo con execCommand no funciona */
+      const fb=()=>{const ta=document.createElement('textarea');ta.value=a.pedido;ta.style.cssText='position:fixed;opacity:0;top:0;left:0';ov.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();return ok};
+      const fin=ok=>{if(ok)toast('Pedido copiado: pegalo en el proyecto de Claude');else{a.verP=true;renderSheet();const p=$('#ei-ped');if(p){p.focus();p.select()}toast('No se pudo copiar solo: copialo desde el cuadro')}};
+      const pr=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(a.pedido):null;if(pr)pr.then(()=>fin(true),()=>fin(fb()));else fin(fb())}};
+  if(!a.pedido&&!a.pErr&&!a.cargando){a.cargando=true;const t=tempDe(q._id);
+    (window.IQ&&window.IQ.preparar?window.IQ.preparar({jugadores:q.jugadores||[],titulo:q.nombre,extra:tCtxTxt(t),ctx:`Rutina de gimnasio del equipo ${q.nombre} para las próximas semanas, siguiendo la temporada. Armá solo el gimnasio: la pista se entrega aparte.`}):Promise.reject(new Error('Recargá la app para usar esta opción.')))
+      .then(x=>{a.pedido=x},x=>{a.pErr=(x&&x.message)||'Probá de nuevo.'}).finally(()=>{a.cargando=false;if(openId==='__eqimp'){a.txt=$('#ei-txt')?$('#ei-txt').value:a.txt;renderSheet()}})}
   $('#eif').onsubmit=async ev=>{ev.preventDefault();const txt=$('#ei-txt').value;a.txt=txt;
     const R={nombre:'Gimnasio · '+(q.nombre||'Equipo'),tipo:'equipo',duracionSemanas:4,notas:'',secciones:[]};
     try{iaImportar(txt,R)}catch(x){a.err=x.message;renderSheet();return}
