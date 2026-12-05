@@ -2604,14 +2604,24 @@ function renderEquipos(){
   /* la primera vez, el tablero se corre hasta la semana actual */
   const tp=tempDe(q._id);S.tpVisto=S.tpVisto||{};if(tp&&!S.tpVisto[tp._id]){const h=el.querySelector('.tp-season .wk.hoy'),sc=el.querySelector('.tp-scroll');if(h&&sc){S.tpVisto[tp._id]=1;requestAnimationFrame(()=>{sc.scrollLeft=Math.max(0,h.offsetLeft-96-sc.clientWidth/3)})}}
 }
+/* plantel: filtros por texto (nombre, grupo, posición, objetivo, perfil), perfil, grupo y «solo elegidos» */
+function eqFiltrados(a,ents,sel){const q=keyN(a.q||'');
+  return ents.filter(e=>(!a.solo||sel.has(e.id))&&(!a.pf||(a.pf==='-'?!e.perfil:e.perfil===a.pf))&&(!a.gf||(a.gf==='-'?!e.grupo:e.grupo===a.gf))
+    &&(!q||[e.nombre,e.grupo,e.posicion,e.objetivo,e.perfil].some(x=>keyN(x).includes(q))))}
 function equipoFormHTML(a){const q=a.id?(S.equipos||[]).find(x=>x._id===a.id)||{}:{};const sel=new Set(a.sel||q.jugadores||[]);
-  const ents=Object.values(S.ents).filter(e=>estado(e)!=='Baja'||sel.has(e.id)).sort((x,y)=>name(x).localeCompare(name(y)));const fq=(a.q||'').toLowerCase();
+  const ents=Object.values(S.ents).filter(e=>estado(e)!=='Baja'||sel.has(e.id)).sort((x,y)=>name(x).localeCompare(name(y)));
+  const vis=eqFiltrados(a,ents,sel),grupos=[...new Set(ents.map(e=>e.grupo).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'es'));
+  const ch=(attr,v,cur,txt,n)=>`<button type="button" class="chip" data-${attr}="${esc(v)}" aria-pressed="${cur===v}">${esc(txt)}${n!=null?` <small>${n}</small>`:''}</button>`;
+  const cnt=f=>ents.filter(f).length,filtrando=!!(a.q||a.pf||a.gf||a.solo);
   return `<form id="eqf" class="form pad">
     <label class="full">Nombre del equipo<input id="eq-n" required placeholder="Ej: AFALP Primera" value="${esc(a.n??q.nombre??'')}"></label>
     <label>Deporte<input id="eq-d" placeholder="Ej: Handball" value="${esc(a.d??q.deporte??'Handball')}"></label>
     <label>Categoría<input id="eq-c" placeholder="Ej: Liga de Honor Plata" value="${esc(a.c??q.categoria??'')}"></label>
-    <div class="full"><div class="eq-pick-h"><b>Plantel</b> <span class="hint" style="display:inline" id="eq-cnt" aria-live="polite">${plural(sel.size,'elegido','elegidos')}</span><input id="eq-q" class="search" type="search" placeholder="Buscar entrenado" value="${esc(a.q||'')}" autocomplete="off"></div>
-      <div class="eq-pick">${ents.filter(e=>!fq||(e.nombre||'').toLowerCase().includes(fq)||sel.has(e.id)).map(e=>`<label class="av-g"><input type="checkbox" data-eqj="${esc(e.id)}" ${sel.has(e.id)?'checked':''}> ${esc(name(e))} <span class="hint" style="display:inline">${esc(e.posicion||gymOf(e)||'')}</span></label>`).join('')||'<p class="hint">No hay entrenados con ese nombre.</p>'}</div>
+    <div class="full"><div class="eq-pick-h"><b>Plantel</b> <span class="hint" style="display:inline" id="eq-cnt" aria-live="polite">${plural(sel.size,'elegido','elegidos')}</span><input id="eq-q" class="search" type="search" placeholder="Buscar nombre, grupo, posición u objetivo" value="${esc(a.q||'')}" autocomplete="off"></div>
+      <div class="eq-filt" role="group" aria-label="Filtrar por perfil"><span class="eq-fl">Perfil</span>${ch('eqpf','',a.pf||'','Todos')}${ch('eqpf','Deportista',a.pf||'','Deportistas',cnt(e=>e.perfil==='Deportista'))}${ch('eqpf','Entrenado',a.pf||'','Entrenados',cnt(e=>e.perfil==='Entrenado'))}${ch('eqpf','-',a.pf||'','Sin perfil',cnt(e=>!e.perfil))}</div>
+      ${grupos.length?`<div class="eq-filt" role="group" aria-label="Filtrar por grupo"><span class="eq-fl">Grupo</span>${ch('eqgf','',a.gf||'','Todos')}${grupos.map(g=>ch('eqgf',g,a.gf||'',g,cnt(e=>e.grupo===g))).join('')}${ch('eqgf','-',a.gf||'','Sin grupo',cnt(e=>!e.grupo))}</div>`:''}
+      <div class="eq-filt"><button type="button" class="chip" data-eqsolo aria-pressed="${!!a.solo}">Solo elegidos <small>${sel.size}</small></button>${filtrando&&vis.some(e=>!sel.has(e.id))?`<button type="button" class="chip" data-eqall>+ Elegir los ${vis.filter(e=>!sel.has(e.id)).length} que se ven</button>`:''}${filtrando?'<button type="button" class="chip" data-eqclr>Limpiar filtros</button>':''}</div>
+      <div class="eq-pick">${vis.map(e=>`<label class="av-g"><input type="checkbox" data-eqj="${esc(e.id)}" ${sel.has(e.id)?'checked':''}> ${esc(name(e))} <span class="hint" style="display:inline">${esc([e.grupo,e.posicion].filter(Boolean).join(' · ')||gymOf(e)||'')}</span></label>`).join('')||'<p class="hint">Nadie coincide con esos filtros.</p>'}</div>
       <p class="hint">La posición de cada jugador se edita en su ficha (Editar → Posición).</p></div>
     <p class="hint full" id="eq-msg" role="alert"></p>
     <div class="full actions">${a.id?`<button class="btn danger" type="button" data-eqdel>${S.eqArm===a.id?'Tocá de nuevo para borrar':'Borrar equipo'}</button>`:''}<span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Guardar</button></div></form>`}
@@ -2620,6 +2630,10 @@ function bindEquipo(a){const ov=$('#overlay');
   ov.oninput=ev=>{if(ev.target.id==='eq-q'){leer();a.q=ev.target.value;renderSheet()}};
   ov.onchange=ev=>{if(ev.target.dataset.eqj!=null){leer();const c=$('#eq-cnt');if(c)c.textContent=plural(new Set(a.sel).size,'elegido','elegidos')}};
   ov.onclick=async ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){S.eqArm=null;closeSheet();return}
+    {const b=ev.target.closest('[data-eqpf],[data-eqgf],[data-eqsolo],[data-eqall],[data-eqclr]');if(b){leer();const D=b.dataset;
+      if(D.eqpf!=null)a.pf=D.eqpf;else if(D.eqgf!=null)a.gf=D.eqgf;else if(D.eqsolo!=null)a.solo=!a.solo;else if(D.eqclr!=null){a.pf=a.gf=a.q='';a.solo=false}
+      else{const sel=new Set(a.sel);ov.querySelectorAll('[data-eqj]').forEach(i=>sel.add(i.dataset.eqj));a.sel=[...sel]}
+      const st=ov.querySelector('.sheet')?.scrollTop;renderSheet();const sh=$('#overlay .sheet');if(sh&&st!=null)sh.scrollTop=st;return}}
     if(ev.target.closest('[data-eqdel]')){if(S.eqArm!==a.id){S.eqArm=a.id;leer();renderSheet();return}S.eqArm=null;if(await write(()=>S.db.collection('equipos').doc(a.id).delete())){toast('Equipo borrado');closeSheet()}}};
   $('#eqf').onsubmit=async ev=>{ev.preventDefault();leer();const n=(a.n||'').trim();if(!n){$('#eq-msg').textContent='Poné un nombre al equipo.';return}
     const prev=a.id?(S.equipos||[]).find(x=>x._id===a.id)||{}:{};const doc={...prev,nombre:n,deporte:(a.d||'').trim(),categoria:(a.c||'').trim(),jugadores:[...new Set(a.sel||[])],ts:prev.ts||Date.now()};delete doc._id;
