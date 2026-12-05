@@ -76,7 +76,7 @@
   function limpia(R){const n=v=>v==null||v===''?undefined:Number(v);
     return {entrena:'rutina',v:1,tipo:'equipo',nombre:R.nombre||'',duracionSemanas:Number(R.duracionSemanas)||4,notas:R.notas||'',
       opciones:{bienestar:!!R.bienestar,ajusteWellness:!!R.ajusteWellness,controlCarga:!!R.controlCarga},
-      secciones:(R.secciones||[]).map(s=>({titulo:s.titulo||'',posicion:s.posicion||'',dias:(s.dias||[]).map(d=>({nombre:d.nombre||'',bloques:(d.bloques||[]).map(b=>{
+      secciones:(R.secciones||[]).map(s=>({titulo:s.titulo||'',posicion:s.posicion||'',...(Number(s.estimulos)?{estimulos:Number(s.estimulos)}:{}),dias:(s.dias||[]).map(d=>({nombre:d.nombre||'',bloques:(d.bloques||[]).map(b=>{
         const o={nombre:b.nombre||'',series:String(b.series??'')};
         if(b.modo==='timer'){o.modo='timer';o.trabajo=n(b.trabajo)??40;o.descanso=n(b.descanso)??20;o.vueltas=n(b.vueltas)??3;o.pausa=n(b.pausa)??0}
         o.items=(b.items||[]).filter(i=>!itemVacio(i)).map(i=>{const x={nombre:i.nombre||''};['reps','kg','pct','rm','notas'].forEach(k=>{if(String(i[k]??'').trim())x[k]=String(i[k])});return x});
@@ -106,6 +106,9 @@
     if(String(A.dias||'').trim())L.push('Días de entrenamiento del equipo: '+anon(A.dias).trim());
     L.push(`Duración de la rutina: ${A.sem} ${Number(A.sem)===1?'semana':'semanas'}`);
     L.push('Marcas RM: '+(marcas.join(', ')||'ninguna'));
+    {const P={};ents.forEach(e=>{const k=posCanon(e.posicion)||'Sin posición',n=Number(e.estimulos)||0;if(!n)return;(P[k]=P[k]||{})[n]=(P[k][n]||0)+1});
+      const t=Object.entries(P).map(([k,o])=>k+': '+Object.keys(o).sort((x,y)=>x-y).map(n=>n+'×/sem ('+o[n]+')').join(', '));
+      if(t.length)L.push('Estímulos por posición: '+t.join(' · ')+'. Si en una posición hay jugadores con distinta cantidad de días, armá una variante por cantidad con "estimulos" en la sección (ver Guía de pedidos de equipo).')}
     L.push('','JUGADORES (sin nombres, solo ID)');
     const G={};ents.forEach(e=>{const k=posCanon(e.posicion);(G[k]=G[k]||[]).push(e)});
     ordenPos(Object.keys(G)).forEach(k=>{

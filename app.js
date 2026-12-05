@@ -1102,6 +1102,17 @@ const rutDe=id=>{const a=S.rutinas.filter(r=>r.entrenadoId===id),eq=r=>r.equipo&
 const activaDe=id=>rutDe(id).filter(r=>r.estado==='activa').sort((a,b)=>(!!a.equipo)-(!!b.equipo)||(b.fechaEntrega||'').localeCompare(a.fechaEntrega||''))[0];
 const colaDe=id=>rutDe(id).filter(r=>r.estado==='cola').sort((a,b)=>(a.fechaSugerida||'9').localeCompare(b.fechaSugerida||'9'));
 const diasDe=r=>Math.max(0,...(r.secciones||[]).map(s=>(s.dias||[]).length));
+/* variantes por estímulos: una sección puede llevar s.estimulos (ej. 2, 3 o 4) = versión para quien paga esa cantidad de días */
+const varsDe=secs=>[...new Set((secs||[]).map(s=>Number(s.estimulos)||0).filter(Boolean))].sort((a,b)=>a-b);
+function diasTxt(p){const n=[...new Set((p.secciones||[]).map(s=>(s.dias||[]).length).filter(Boolean))].sort((a,b)=>a-b);return !n.length?'0 días':n.length===1?n[0]+' días':n[0]+' a '+n[n.length-1]+' días'}
+/* secciones que le tocan a un entrenado: las de su posición (o todas si no tiene / no hay) y, si hay variantes, la de sus estímulos
+   (si no hay variante exacta: la mayor que no lo supere; si paga menos que todas, la menor y la rotación reparte) */
+function seccionesPara(p,e){
+  let secs=clone(p.secciones||[]);const pos=secs.filter(s=>!s.posicion||!e.posicion||keyN(s.posicion)===keyN(e.posicion));if(pos.length)secs=pos;
+  const vs=varsDe(secs);if(!vs.length)return {secs,variante:0};
+  const est=Number(e.estimulos)||0;const v=vs.includes(est)?est:(vs.filter(x=>x<=est).pop()||vs[0]);
+  return {secs:secs.filter(s=>!Number(s.estimulos)||Number(s.estimulos)===v),variante:v};
+}
 function portalUrl(e){
   if(!e||!e.token)return '';
   let base=(S.cfg.appUrl||'').trim();
@@ -1364,7 +1375,7 @@ function renderRutinas(){
   }else if(S.rsub==='plantillas'){
     const pl=Object.entries(S.plantillas).sort((a,b)=>(a[1].nombre||'').localeCompare(b[1].nombre||''));
     body=`<div class="actions" style="margin-bottom:12px"><button class="btn pri" data-newplant="1">Nueva plantilla</button></div>
-    <div class="card">${pl.length?`<ul class="alist">${pl.map(([id,p])=>`<li><span class="nm" style="white-space:normal"><b>${esc(p.nombre)}</b><br><span class="hint">${p.tipo==='equipo'?'Equipo':'Individual'} · ${plural((p.secciones||[]).length,'sección','secciones')} · ${diasDe(p)} días · ${p.duracionSemanas||4} semanas</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-editplant="${esc(id)}">Editar</button><button class="btn pri" style="padding:5px 8px;font-size:.8125rem" data-asignar="${esc(id)}">Asignar</button></span></li>`).join('')}</ul>`:'<div class="empty">Todavía no hay plantillas.</div>'}</div>`;
+    <div class="card">${pl.length?`<ul class="alist">${pl.map(([id,p])=>`<li><span class="nm" style="white-space:normal"><b>${esc(p.nombre)}</b><br><span class="hint">${p.tipo==='equipo'?'Equipo':'Individual'} · ${plural((p.secciones||[]).length,'sección','secciones')} · ${diasTxt(p)}${varsDe(p.secciones).length?' (variantes '+varsDe(p.secciones).join('/')+')':''} · ${p.duracionSemanas||4} semanas</span></span><span class="actions" style="flex-wrap:nowrap"><button class="btn" style="padding:5px 8px;font-size:.8125rem" data-editplant="${esc(id)}">Editar</button><button class="btn pri" style="padding:5px 8px;font-size:.8125rem" data-asignar="${esc(id)}">Asignar</button></span></li>`).join('')}</ul>`:'<div class="empty">Todavía no hay plantillas.</div>'}</div>`;
   }else{
     const q=keyN(S.bq||'');
     const list=Object.entries(S.ejs).filter(([,e])=>!q||keyN(e.nombre).includes(q)).sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre,'es'));
@@ -1684,10 +1695,10 @@ function asignarHTML(arg){
     <label class="full">Plantilla<select id="as-p"><option value="" ${!pid?'selected':''}>Plantilla vacía</option>${pls.map(([id,x])=>`<option value="${esc(id)}" ${id===pid?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>
     <label>Nombre de la rutina<input id="as-nom" value="${esc(arg.nom??(p?p.nombre:'Rutina'))}"></label>
     <label>Entrega sugerida<input id="as-f" type="date" value="${esc(arg.f||iso(today()))}"></label>
-    ${p?`<p class="hint full">${plural((p.secciones||[]).length,'sección','secciones')} · ${nd} días. A cada entrenado le llegan solo las secciones de su posición (o todas si no tiene). Si paga menos estímulos que días, se arma una rotación semanal automática.</p>`:`<p class="hint full">Cada entrenado recibe una rutina en blanco con tantos días como estímulos paga, lista para completar desde Entregas.</p>`}
+    ${p?`<p class="hint full">${plural((p.secciones||[]).length,'sección','secciones')} · ${diasTxt(p)}${varsDe(p.secciones).length?' · variantes de '+varsDe(p.secciones).join(', ')+' días':''}. A cada entrenado le llegan solo las secciones de su posición (o todas si no tiene)${varsDe(p.secciones).length?' y la variante de sus estímulos':''}. Si paga menos estímulos que días, se arma una rotación semanal automática.</p>`:`<p class="hint full">Cada entrenado recibe una rutina en blanco con tantos días como estímulos paga, lista para completar desde Entregas.</p>`}
     ${grupos.length?`<div class="full actions">${grupos.map(g=>`<button class="chip" type="button" data-grp="${esc(g)}">Todo ${esc(g)}</button>`).join('')}</div>`:''}
     <input id="as-q" class="full search" placeholder="Buscar entrenado" value="${esc(arg.q||'')}" autocomplete="off">
-    <div class="full card" style="max-height:340px;overflow:auto"><ul class="alist">${list.map(e=>`<li><label style="display:flex;flex-direction:row;gap:10px;align-items:center;flex:1;text-transform:none;letter-spacing:0;font-size:.9375rem;color:var(--ink);font-weight:500"><input type="checkbox" data-sel="${esc(e.id)}" ${sel.has(e.id)?'checked':''} style="width:auto">${esc(name(e))}</label><span class="meta">${e.grupo?esc(e.grupo)+' · ':''}${e.posicion?esc(e.posicion)+' · ':''}${e.estimulos}×</span></li>`).join('')}</ul></div>
+    <div class="full card" style="max-height:340px;overflow:auto"><ul class="alist">${list.map(e=>`<li><label style="display:flex;flex-direction:row;gap:10px;align-items:center;flex:1;text-transform:none;letter-spacing:0;font-size:.9375rem;color:var(--ink);font-weight:500"><input type="checkbox" data-sel="${esc(e.id)}" ${sel.has(e.id)?'checked':''} style="width:auto">${esc(name(e))}</label><span class="meta">${e.grupo?esc(e.grupo)+' · ':''}${e.posicion?esc(e.posicion)+' · ':''}${e.estimulos}×${p&&sel.has(e.id)?(()=>{const x=seccionesPara(p,e),n=diasDe({secciones:x.secs}),est=Number(e.estimulos)||0;return ' → '+n+' días'+(est&&est<n?' (rotación)':'')})():''}</span></li>`).join('')}</ul></div>
     <div class="full actions"><button class="btn pri" type="submit">Poner en cola (${sel.size})</button><button class="btn" type="button" data-close>Cancelar</button></div>
   </form>`;
 }
@@ -1705,10 +1716,12 @@ function bindAsignar(arg){
       const e=S.ents[id];
       if(!p.secciones){const doc={entrenadoId:id,nombre:arg.nom||'Rutina',estado:'cola',fechaSugerida:arg.f||iso(today()),duracionSemanas:4,secciones:[newSeccion(Number(e.estimulos)||3)],plantillaId:'',notas:'',controlCarga:false,bienestar:false,creada:Date.now()};
         if(await write(()=>S.db.collection('rutinas').add(doc)))n++;continue}
-      const secs=clone(p.secciones||[]).filter(s=>!s.posicion||!e.posicion||keyN(s.posicion)===keyN(e.posicion));
+      const {secs}=seccionesPara(p,e);
       const doc={entrenadoId:id,nombre:arg.nom||p.nombre,estado:'cola',fechaSugerida:arg.f||iso(today()),duracionSemanas:p.duracionSemanas||4,
-        secciones:secs.length?secs:clone(p.secciones||[]),plantillaId:pv,notas:p.notas||'',controlCarga:!!p.controlCarga,bienestar:!!p.bienestar,creada:Date.now()};
-      if(p.distribucion&&p.distribucion.length)doc.distribucion=clone(p.distribucion);else{const rot=rotacion(diasDe(doc),Number(e.estimulos),doc.duracionSemanas);if(rot)doc.distribucion=rot}
+        secciones:secs,plantillaId:pv,notas:p.notas||'',controlCarga:!!p.controlCarga,bienestar:!!p.bienestar,creada:Date.now()};
+      if(p.ajusteWellness)doc.ajusteWellness=true;
+      const uniforme=!varsDe(p.secciones).length&&new Set((p.secciones||[]).map(s=>(s.dias||[]).length)).size<=1;
+      if(uniforme&&p.distribucion&&p.distribucion.length)doc.distribucion=clone(p.distribucion);else{const rot=rotacion(diasDe(doc),Number(e.estimulos),doc.duracionSemanas);if(rot)doc.distribucion=rot}
       if(await write(()=>S.db.collection('rutinas').add(doc)))n++;
     }
     toast(`${plural(n,'rutina puesta','rutinas puestas')} en cola`);closeSheet();
@@ -1843,7 +1856,7 @@ function rutLimpia(R){
   const num=v=>v==null||v===''?undefined:Number(v);
   return {entrena:'rutina',v:1,nombre:R.nombre||'',duracionSemanas:Number(R.duracionSemanas)||4,notas:R.notas||'',
     opciones:{bienestar:!!R.bienestar,ajusteWellness:!!R.ajusteWellness,controlCarga:!!R.controlCarga},
-    secciones:(R.secciones||[]).map(s=>({titulo:s.titulo||'',...(s.posicion?{posicion:s.posicion}:{}),dias:(s.dias||[]).map(d=>({nombre:d.nombre||'',bloques:(d.bloques||[]).map(b=>{
+    secciones:(R.secciones||[]).map(s=>({titulo:s.titulo||'',...(s.posicion?{posicion:s.posicion}:{}),...(Number(s.estimulos)?{estimulos:Number(s.estimulos)}:{}),dias:(s.dias||[]).map(d=>({nombre:d.nombre||'',bloques:(d.bloques||[]).map(b=>{
       const o={nombre:b.nombre||'',series:String(b.series??'')};
       if(b.modo==='timer'){o.modo='timer';o.trabajo=num(b.trabajo)??40;o.descanso=num(b.descanso)??20;o.vueltas=num(b.vueltas)??3;o.pausa=num(b.pausa)??0}
       if(b.modo==='dist'){o.modo='dist';if(String(b.pausaSeries||'').trim())o.pausaSeries=String(b.pausaSeries)}
@@ -1888,7 +1901,7 @@ function iaImportar(txt,R){
   if(!Array.isArray(j.secciones)||!j.secciones.length)throw new Error('El bloque no trae secciones con días.');
   const idx=ejByName(),mv={};movs().forEach(m=>mv[keyN(m)]=m);
   const sinEj=new Set(),sinRm=new Set();let nEj=0;const str=v=>v==null?'':String(v);
-  const secs=j.secciones.map((s,si)=>({uid:ruid(),titulo:str(s.titulo)||'Semana '+(si+1),posicion:str(s.posicion),dias:(s.dias||[]).map((d,di)=>({uid:ruid(),nombre:str(d.nombre)||'Día '+(di+1),bloques:(d.bloques||[]).map(b=>{
+  const secs=j.secciones.map((s,si)=>({uid:ruid(),titulo:str(s.titulo)||'Semana '+(si+1),posicion:str(s.posicion),...(Number(s.estimulos)>0?{estimulos:Math.round(Number(s.estimulos))}:{}),dias:(s.dias||[]).map((d,di)=>({uid:ruid(),nombre:str(d.nombre)||'Día '+(di+1),bloques:(d.bloques||[]).map(b=>{
     const o={uid:ruid(),nombre:str(b.nombre)||'BLOQUE',series:str(b.series)};
     if(b.modo==='timer'){o.modo='timer';['trabajo','descanso','vueltas','pausa'].forEach(k=>{if(b[k]!=null)o[k]=str(b[k])})}
     const ds=b.modo==='dist'||b.modo==='distancias';if(ds){o.modo='dist';if(b.pausaSeries!=null)o.pausaSeries=str(b.pausaSeries)}
@@ -1983,11 +1996,13 @@ function editorHTML(){
       <textarea data-h="notas" rows="3" placeholder="Ej:&#10;Entrada en calor 10': movilidad de cadera y hombros&#10;Nada al fallo: cortá la serie si cae la velocidad" ${ro?'readonly':''}>${esc(R.notas||'')}</textarea>
       ${planHTML(R,e,ro)}</div>
   </div>
-  <div class="chips">${R.secciones.map((x,i)=>`<button class="chip" type="button" data-sec="${i}" aria-pressed="${i===E.sec}">${esc(x.titulo||'Sección '+(i+1))}${x.posicion?' · '+esc(x.posicion):''}${fal.some(f=>f.si===i)?' <span class="dot-bad" title="Sin terminar"></span>':''}</button>`).join('')}${ro?'':'<button class="chip" type="button" data-act="addSec">+ Sección</button>'}</div>
+  <div class="chips">${R.secciones.map((x,i)=>`<button class="chip" type="button" data-sec="${i}" aria-pressed="${i===E.sec}">${esc(x.titulo||'Sección '+(i+1))}${x.posicion?' · '+esc(x.posicion):''}${!isRut&&Number(x.estimulos)?' · '+Number(x.estimulos)+'×':''}${fal.some(f=>f.si===i)?' <span class="dot-bad" title="Sin terminar"></span>':''}</button>`).join('')}${ro?'':'<button class="chip" type="button" data-act="addSec">+ Sección</button>'}</div>
   <div class="form card pad">
     <label>Título de la sección<input data-p="${P}" data-f="titulo" value="${esc(s.titulo||'')}" placeholder="Semana 1 y 3" ${ro?'readonly':''}></label>
     ${R.modCarga?`<label>Mesociclo<input data-p="${P}" data-f="meso" value="${esc(s.meso??'')}" placeholder="Todos" inputmode="numeric" ${ro?'readonly':''}></label>`:''}
     <label>Posición (equipos)<select data-p="${P}" data-f="posicion" ${ro?'disabled':''}><option value="">Todas</option>${(S.cfg.posiciones||[]).map(x=>`<option ${keyN(x)===keyN(s.posicion)?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
+    ${isRut?'':`<label>Variante por estímulos<select data-p="${P}" data-f="estimulos" ${ro?'disabled':''}><option value="">Para todos</option>${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${Number(s.estimulos)===n?'selected':''}>Quien paga ${n}×/sem</option>`).join('')}</select></label>
+    ${varsDe(R.secciones).length?`<p class="hint full">Al asignar, cada jugador recibe la variante de sus estímulos (${varsDe(R.secciones).join(', ')} días). Si no hay una igual, la más cercana por debajo. Las secciones «Para todos» le llegan a todos.</p>`:''}`}
     ${ro?'':`<div class="full actions"><button class="btn" type="button" data-act="dupSec">Duplicar sección</button><button class="btn" type="button" data-act="addDia">+ Día</button><button class="btn" type="button" data-act="clearSec">Vaciar sección</button>${R.secciones.length>1?'<button class="btn danger" type="button" data-act="delSec">Quitar sección</button>':''}</div>`}
   </div>
   ${s.dias.map((dia,d)=>`<div class="card dia${falDia(P,d)?' dia-falta':''}"><div class="dia-h"><input class="dia-n" data-p="${P},${d}" data-f="nombre" value="${esc(dia.nombre)}" ${ro?'readonly':''}>${falDia(P,d)?`<span class="pill p-bad">${esc(falDia(P,d).txt)}</span>`:'<span class="pill p-ok">Completo</span>'}${dia.bloques.length>1?(()=>{const all=dia.bloques.every((bl,b)=>E.pleg&&E.pleg[bl.uid||`${P},${d},${b}`]);return `<button type="button" class="btn" data-act="${all?'despDia':'plegDia'}" data-p="${P},${d}">${all?'Expandir bloques':'Minimizar bloques'}</button>`})():''}${ro?'':`<button type="button" class="btn" data-act="addBloque" data-p="${P},${d}">+ Bloque</button><button type="button" class="btn" data-act="addTest" data-p="${P},${d}">+ Test</button><button type="button" class="btn" data-act="clearDia" data-p="${P},${d}">Vaciar día</button><button type="button" class="btn danger" data-act="delDia" data-p="${P},${d}">Quitar día</button>`}</div>${!ro&&E.testPick===`${P},${d}`?testPickHTML(`${P},${d}`):''}
@@ -2155,7 +2170,7 @@ function bindEditor(){
     const later=()=>setTimeout(rerenderEditor,0);
     if(f==='nombre'&&'ej' in o){const id=ejByName()[keyN(o.nombre)]||'';o.ej=id;if(id){o.nombre=S.ejs[id].nombre;if(S.ejs[id].unidad)o.unidad=S.ejs[id].unidad}if(o.pct&&!o.rm&&id)o.rm=S.ejs[id].rm||'';later()}
     else if(f==='pct'){if(o.pct&&!o.rm&&o.ej)o.rm=S.ejs[o.ej]?.rm||'';later()}
-    else if(f==='posicion'||f==='titulo'||f==='rm'||f==='reps'||f==='modo')later();
+    else if(f==='posicion'||f==='estimulos'||f==='titulo'||f==='rm'||f==='reps'||f==='modo')later();
   };
 }
 async function saveEditor(silent){
