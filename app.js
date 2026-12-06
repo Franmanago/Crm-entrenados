@@ -2601,7 +2601,7 @@ function renderEquipos(){
   el.innerHTML=top+`${eqs.length>1?`<div class="chips eq-chips">${eqs.map(x=>`<button class="chip" type="button" data-eqsel="${esc(x._id)}" aria-pressed="${x._id===q._id}">${esc(x.nombre)}</button>`).join('')}</div>`:''}
   <div class="card"><div class="pad eq-head"><div><h3>${esc(q.nombre)}</h3><p class="hint">${esc([q.deporte,q.categoria].filter(Boolean).join(' · ')||'Equipo')} · ${plural(js.length,'jugador','jugadores')}</p></div>
     <div class="actions"><button class="btn" type="button" data-eqedit="${esc(q._id)}">Editar equipo y plantel</button>${js.length?`<button class="btn" type="button" data-eqia="${esc(q._id)}">Gimnasio con Claude</button>`:''}${js.length?`<button class="btn pri" type="button" data-eqlote="${esc(q._id)}">Cargar tests del plantel</button>`:''}</div></div>
-    ${js.length?`<div class="eq-kpis"><div><b>${prom('vam')!=null?nfx(prom('vam'),2):'—'}</b><span>VAM media (m/s)</span></div><div><b>${prom('t30')!=null?nfx(prom('t30'),2):'—'}</b><span>30 m medio (s)</span></div><div><b>${prom('cmj')!=null?nfx(prom('cmj'),1):'—'}</b><span>CMJ medio (cm)</span></div>${(()=>{const m=mov[0];if(!m)return '';const r=js.map(e=>fzaRel(Number((e.rm||{})[m]??rmValue(e,m))||0,U[e.id].peso?.v)).filter(x=>x);return `<div><b>${r.length?nfx(r.reduce((a,b)=>a+b,0)/r.length,2)+'×':'—'}</b><span>${esc(titleCase(m))} relativa media${r.length?` (${r.length})`:' · falta peso'}</span></div>`})()}<div><b>${sinTest+viejos}</b><span>${sinTest?plural(sinTest,'sin test','sin test'):'sin tests pendientes'}${viejos?` · ${viejos} con más de 8 semanas`:''}</span></div></div>
+    ${js.length?`<div class="eq-kpis">${eqKpis(q).map((k,i)=>kpiCell(q,i,k,js,U)).join('')}<div><b>${sinTest+viejos}</b><span>${sinTest?plural(sinTest,'sin test','sin test'):'sin tests pendientes'}${viejos?` · ${viejos} con más de 8 semanas`:''}</span></div></div>
     <div class="tbl-wrap"><table class="eq-t"><thead><tr><th>Jugador</th><th>Posición</th><th>Último test</th>${TCAMPOS.filter(c=>c.k!=='peso').map(c=>`<th class="num">${c.l} <small>${c.u}</small></th>`).join('')}<th class="num">Peso <small>kg</small></th>${mov.map(m=>`<th class="num">${esc(titleCase(m))} <small>kg · ×PC</small></th>`).join('')}<th></th></tr></thead>
     <tbody>${js.map(e=>{const s=semanasDesde(U[e.id].fecha);return `<tr><td><button class="lnk" type="button" data-open="${esc(e.id)}">${esc(name(e))}</button></td><td>${esc(e.posicion||'—')}</td>
       <td>${U[e.id].fecha?`${fmtShort(U[e.id].fecha)}${s>=8?' <span class="pill p-warn">'+s+' sem</span>':''}`:'<span class="pill p-mute">Sin test</span>'}</td>
@@ -2611,6 +2611,20 @@ function renderEquipos(){
   /* la primera vez, el tablero se corre hasta la semana actual */
   const tp=tempDe(q._id);S.tpVisto=S.tpVisto||{};if(tp&&!S.tpVisto[tp._id]){const h=el.querySelector('.tp-season .wk.hoy'),sc=el.querySelector('.tp-scroll');if(h&&sc){S.tpVisto[tp._id]=1;requestAnimationFrame(()=>{sc.scrollLeft=Math.max(0,h.offsetLeft-96-sc.clientWidth/3)})}}
 }
+/* resumen del equipo: 4 celdas que elige el entrenador (se guarda en el equipo, campo «kpis») */
+function kpiOpciones(){const o=TCAMPOS.map(c=>({k:'t:'+c.k,l:`${c.l} medio (${c.u})`}));
+  rmMovs().forEach(m=>o.push({k:'rm:'+m,l:`${titleCase(m)} 1RM medio (kg)`},{k:'rel:'+m,l:`${titleCase(m)} relativa media (×PC)`}));return o}
+function eqKpis(q){const def=['t:vam','t:t30','t:cmj',rmMovs()[0]?'rel:'+rmMovs()[0]:'t:abk'],v=Array.isArray(q.kpis)?q.kpis:[];return def.map((d,i)=>v[i]||d)}
+function kpiValor(k,js,U){const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;let v=[],d=1,suf='';
+  if(k.startsWith('t:')){const c=TCAMPOS.find(x=>x.k===k.slice(2));if(!c)return {t:'—',n:0};d=c.d;v=js.map(e=>U[e.id][c.k]?.v).filter(x=>x!=null)}
+  else{const m=k.slice(k.indexOf(':')+1),rm=e=>Number((e.rm||{})[m]??rmValue(e,m))||0;
+    if(k.startsWith('rm:')){v=js.map(rm).filter(x=>x>0);d=1}else{v=js.map(e=>fzaRel(rm(e),U[e.id].peso?.v)).filter(x=>x);d=2;suf='×'}}
+  const a=avg(v);return {t:a!=null?nfx(a,d)+suf:'—',n:v.length}}
+function kpiCell(q,i,k,js,U){const x=kpiValor(k,js,U),O=kpiOpciones();if(!O.some(o=>o.k===k))O.unshift({k,l:k});
+  return `<div class="kpi-sel"><b>${x.t}</b><label><span class="sr-only">Dato de la celda ${i+1}</span><select data-eqkpi="${i}" data-eq="${esc(q._id)}">${O.map(o=>`<option value="${esc(o.k)}" ${o.k===k?'selected':''}>${esc(o.l)}</option>`).join('')}</select></label><span>${x.n?plural(x.n,'jugador','jugadores')+' con dato':'nadie con dato'}</span></div>`}
+document.addEventListener('change',async ev=>{const sl=ev.target.closest&&ev.target.closest('[data-eqkpi]');if(!sl)return;
+  const q=(S.equipos||[]).find(x=>x._id===sl.dataset.eq);if(!q)return;const k=eqKpis(q);k[Number(sl.dataset.eqkpi)]=sl.value;
+  if(await write(()=>S.db.collection('equipos').doc(q._id).update({kpis:k}))){q.kpis=k;render()}});
 /* plantel: filtros por texto (nombre, grupo, posición, objetivo, perfil), perfil, grupo y «solo elegidos» */
 function eqFiltrados(a,ents,sel){const q=keyN(a.q||'');
   return ents.filter(e=>(!a.solo||sel.has(e.id))&&(!a.pf||(a.pf==='-'?!e.perfil:e.perfil===a.pf))&&(!a.gf||(a.gf==='-'?!e.grupo:e.grupo===a.gf))
