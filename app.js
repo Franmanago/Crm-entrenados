@@ -2601,11 +2601,11 @@ function renderEquipos(){
   el.innerHTML=top+`${eqs.length>1?`<div class="chips eq-chips">${eqs.map(x=>`<button class="chip" type="button" data-eqsel="${esc(x._id)}" aria-pressed="${x._id===q._id}">${esc(x.nombre)}</button>`).join('')}</div>`:''}
   <div class="card"><div class="pad eq-head"><div><h3>${esc(q.nombre)}</h3><p class="hint">${esc([q.deporte,q.categoria].filter(Boolean).join(' · ')||'Equipo')} · ${plural(js.length,'jugador','jugadores')}</p></div>
     <div class="actions"><button class="btn" type="button" data-eqedit="${esc(q._id)}">Editar equipo y plantel</button>${js.length?`<button class="btn" type="button" data-eqia="${esc(q._id)}">Gimnasio con Claude</button>`:''}${js.length?`<button class="btn pri" type="button" data-eqlote="${esc(q._id)}">Cargar tests del plantel</button>`:''}</div></div>
-    ${js.length?`<div class="eq-kpis"><div><b>${prom('vam')!=null?nfx(prom('vam'),2):'—'}</b><span>VAM media (m/s)</span></div><div><b>${prom('t30')!=null?nfx(prom('t30'),2):'—'}</b><span>30 m medio (s)</span></div><div><b>${prom('cmj')!=null?nfx(prom('cmj'),1):'—'}</b><span>CMJ medio (cm)</span></div><div><b>${sinTest+viejos}</b><span>${sinTest?plural(sinTest,'sin test','sin test'):'sin tests pendientes'}${viejos?` · ${viejos} con más de 8 semanas`:''}</span></div></div>
-    <div class="tbl-wrap"><table class="eq-t"><thead><tr><th>Jugador</th><th>Posición</th><th>Último test</th>${TCAMPOS.filter(c=>c.k!=='peso').map(c=>`<th class="num">${c.l} <small>${c.u}</small></th>`).join('')}${mov.map(m=>`<th class="num">${esc(titleCase(m))} <small>kg</small></th>`).join('')}<th></th></tr></thead>
+    ${js.length?`<div class="eq-kpis"><div><b>${prom('vam')!=null?nfx(prom('vam'),2):'—'}</b><span>VAM media (m/s)</span></div><div><b>${prom('t30')!=null?nfx(prom('t30'),2):'—'}</b><span>30 m medio (s)</span></div><div><b>${prom('cmj')!=null?nfx(prom('cmj'),1):'—'}</b><span>CMJ medio (cm)</span></div>${(()=>{const m=mov[0];if(!m)return '';const r=js.map(e=>fzaRel(Number((e.rm||{})[m]??rmValue(e,m))||0,U[e.id].peso?.v)).filter(x=>x);return `<div><b>${r.length?nfx(r.reduce((a,b)=>a+b,0)/r.length,2)+'×':'—'}</b><span>${esc(titleCase(m))} relativa media${r.length?` (${r.length})`:' · falta peso'}</span></div>`})()}<div><b>${sinTest+viejos}</b><span>${sinTest?plural(sinTest,'sin test','sin test'):'sin tests pendientes'}${viejos?` · ${viejos} con más de 8 semanas`:''}</span></div></div>
+    <div class="tbl-wrap"><table class="eq-t"><thead><tr><th>Jugador</th><th>Posición</th><th>Último test</th>${TCAMPOS.filter(c=>c.k!=='peso').map(c=>`<th class="num">${c.l} <small>${c.u}</small></th>`).join('')}<th class="num">Peso <small>kg</small></th>${mov.map(m=>`<th class="num">${esc(titleCase(m))} <small>kg · ×PC</small></th>`).join('')}<th></th></tr></thead>
     <tbody>${js.map(e=>{const s=semanasDesde(U[e.id].fecha);return `<tr><td><button class="lnk" type="button" data-open="${esc(e.id)}">${esc(name(e))}</button></td><td>${esc(e.posicion||'—')}</td>
       <td>${U[e.id].fecha?`${fmtShort(U[e.id].fecha)}${s>=8?' <span class="pill p-warn">'+s+' sem</span>':''}`:'<span class="pill p-mute">Sin test</span>'}</td>
-      ${TCAMPOS.filter(c=>c.k!=='peso').map(c=>cell(e,c)).join('')}${mov.map(m=>{const v=(e.rm||{})[m]??rmValue(e,m);return `<td class="num">${v?nfx(v,v%1?1:0):'<span class="muted">—</span>'}</td>`}).join('')}
+      ${TCAMPOS.filter(c=>c.k!=='peso').map(c=>cell(e,c)).join('')}${cell(e,TCAMPOS.find(c=>c.k==='peso'))}${mov.map(m=>{const v=Number((e.rm||{})[m]??rmValue(e,m))||0,r=fzaRel(v,U[e.id].peso?.v);return `<td class="num">${v?nfx(v,v%1?1:0)+(r?`<small class="l-rel">${nfx(r,2)}×</small>`:''):'<span class="muted">—</span>'}</td>`}).join('')}
       <td><button class="btn sm" type="button" data-tnew="${esc(e.id)}">Test</button></td></tr>`}).join('')}</tbody></table></div>`
     :`<div class="empty">El equipo no tiene jugadores. Tocá «Editar equipo y plantel» para sumar entrenados.</div>`}</div>${temporadaHTML(q)}${epControlHTML(q,tempDe(q._id))}`;
   /* la primera vez, el tablero se corre hasta la semana actual */
@@ -2646,21 +2646,49 @@ function bindEquipo(a){const ov=$('#overlay');
     const prev=a.id?(S.equipos||[]).find(x=>x._id===a.id)||{}:{};const doc={...prev,nombre:n,deporte:(a.d||'').trim(),categoria:(a.c||'').trim(),jugadores:[...new Set(a.sel||[])],ts:prev.ts||Date.now()};delete doc._id;
     let ok;if(a.id)ok=await write(()=>S.db.collection('equipos').doc(a.id).set(doc));else{try{const r=await S.db.collection('equipos').add(doc);S.eqSel=r.id;ok=true}catch(_){toast('No se pudo guardar');ok=false}}
     if(ok){toast(a.id?'Equipo actualizado':'Equipo creado');closeSheet()}}}
-/* carga de tests de todo el plantel en una sola pantalla (día de evaluación) */
+/* carga de tests de todo el plantel en una sola pantalla (día de evaluación)
+   Dos pestañas: «Saltos y velocidad» (VAM, CMJ, Abalakov, sprints) y «RMs» (peso corporal + 1RM de cada movimiento base).
+   Las dos tablas están siempre en el formulario (una oculta), así no se pierde nada al cambiar de pestaña. */
 const LOTE=['vam','cmj','abk','t10','t20','t30'];
+const rmMovs=()=>(S.cfg.rmDefs||[]).filter(d=>d.mov&&!d.base).map(d=>d.mov);
+const fzaRel=(kg,pc)=>kg>0&&pc>0?kg/pc:null;
 function loteHTML(a){const q=(S.equipos||[]).find(x=>x._id===a.eq)||{};const js=(q.jugadores||[]).map(id=>S.ents[id]).filter(Boolean).sort((x,y)=>name(x).localeCompare(name(y)));const C=TCAMPOS.filter(c=>LOTE.includes(c.k));
-  return `<form id="lf" class="pad" novalidate><div class="form"><label>Fecha del test<input id="lf-fecha" type="date" required value="${esc(a.fecha||iso(today()))}"></label><p class="hint" style="align-self:end">Completá solo lo que se midió. Se guarda un test por jugador con al menos un valor.</p></div>
-    <div class="tbl-wrap" style="margin-top:12px"><table class="eq-t lote"><thead><tr><th>Jugador</th>${C.map(c=>`<th>${c.l} <small>${c.u}</small></th>`).join('')}</tr></thead>
-    <tbody>${js.map(e=>`<tr><td>${esc(name(e))}</td>${C.map(c=>`<td><input type="number" inputmode="decimal" data-lj="${esc(e.id)}" data-lk="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${esc(c.l+' de '+name(e))}" value="${esc(((a.v||{})[e.id]||{})[c.k]??'')}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  const tab=a.tab==='rm'?'rm':'sv',M=rmMovs(),P=TCAMPOS.find(c=>c.k==='peso');
+  const inp=(e,k,attrs,ph,lbl)=>`<input type="number" inputmode="decimal" data-lj="${esc(e.id)}" data-lk="${esc(k)}" ${attrs} aria-label="${esc(lbl+' de '+name(e))}"${ph!=null&&ph!==''?` placeholder="${esc(ph)}"`:''} value="${esc(((a.v||{})[e.id]||{})[k]??'')}">`;
+  return `<form id="lf" class="pad" novalidate><div class="form"><label>Fecha del test<input id="lf-fecha" type="date" required value="${esc(a.fecha||iso(today()))}"></label><p class="hint" style="align-self:end">Completá solo lo que se midió. Se guarda un test por jugador con al menos un valor (de las dos pestañas).</p></div>
+    <div class="seg" role="tablist" style="margin:14px 0 0"><button type="button" role="tab" data-ltab="sv" aria-pressed="${tab==='sv'}" aria-selected="${tab==='sv'}">Saltos y velocidad</button><button type="button" role="tab" data-ltab="rm" aria-pressed="${tab==='rm'}" aria-selected="${tab==='rm'}">RMs</button></div>
+    <div data-lpane="sv" ${tab==='sv'?'':'hidden'}><div class="tbl-wrap" style="margin-top:12px"><table class="eq-t lote"><thead><tr><th>Jugador</th>${C.map(c=>`<th>${c.l} <small>${c.u}</small></th>`).join('')}</tr></thead>
+    <tbody>${js.map(e=>`<tr><td>${esc(name(e))}</td>${C.map(c=>`<td>${inp(e,c.k,`min="${c.min}" max="${c.max}" step="${c.step}"`,null,c.l)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+    <div data-lpane="rm" ${tab==='rm'?'':'hidden'}><p class="hint" style="margin:10px 0 0">1RM en kg. En gris, la marca actual de la ficha. Con el peso corporal se calcula la fuerza relativa (kg levantados ÷ peso corporal). Las marcas nuevas actualizan la ficha y los kilos de las rutinas.</p>
+    ${M.length?`<div class="tbl-wrap" style="margin-top:12px"><table class="eq-t lote"><thead><tr><th>Jugador</th><th>Peso corporal <small>kg</small></th>${M.map(m=>`<th>${esc(titleCase(m))} <small>kg</small></th>`).join('')}</tr></thead>
+    <tbody>${js.map(e=>{const pc=ultimoTest(e.id).peso?.v;return `<tr><td>${esc(name(e))}</td><td>${inp(e,'peso',`min="${P.min}" max="${P.max}" step="${P.step}"`,pc!=null?nfx(pc,1):'',P.l)}</td>${M.map(m=>{const cur=Number((e.rm||{})[m])||null;return `<td>${inp(e,'rm:'+m,'min="1" max="600" step="0.5"',cur?nfx(cur,cur%1?1:0):'',titleCase(m))}<small class="l-rel" data-lrel="${esc(e.id)}|${esc(m)}"></small></td>`}).join('')}</tr>`}).join('')}</tbody></table></div>`
+    :`<div class="empty">No hay movimientos con RM definidos. Agregalos en Ajustes → Marcas RM.</div>`}</div>
     <p class="hint" id="lf-msg" role="alert" style="margin-top:8px"></p>
     <div class="actions" style="margin-top:8px"><span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Guardar tests</button></div></form>`}
 function bindLote(a){const ov=$('#overlay');
-  ov.onclick=ev=>{if(ev.target===ov||ev.target.closest('[data-close]'))closeSheet()};
+  const num=v=>Number(String(v).replace(',','.'));
+  /* fuerza relativa en vivo debajo de cada RM: usa el peso tipeado o, si no, el último peso medido */
+  const rel=()=>ov.querySelectorAll('[data-lrel]').forEach(s=>{const [id,m]=s.dataset.lrel.split('|');
+    const pi=ov.querySelector(`[data-lj="${CSS.escape(id)}"][data-lk="peso"]`),ri=ov.querySelector(`[data-lj="${CSS.escape(id)}"][data-lk="${CSS.escape('rm:'+m)}"]`);
+    const pc=pi&&pi.value!==''?num(pi.value):ultimoTest(id).peso?.v,kg=ri&&ri.value!==''?num(ri.value):Number((S.ents[id]?.rm||{})[m])||0,r=fzaRel(kg,pc);
+    s.textContent=r?nfx(r,2)+'× PC':'';s.classList.toggle('nuevo',!!(ri&&ri.value!==''))});
+  rel();ov.oninput=ev=>{if(ev.target.dataset&&ev.target.dataset.lj)rel()};
+  ov.onclick=ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){closeSheet();return}
+    const t=ev.target.closest('[data-ltab]');if(t){a.tab=t.dataset.ltab;ov.querySelectorAll('[data-ltab]').forEach(b=>{const on=b===t;b.setAttribute('aria-pressed',on);b.setAttribute('aria-selected',on)});
+      ov.querySelectorAll('[data-lpane]').forEach(p=>p.hidden=p.dataset.lpane!==a.tab)}};
   $('#lf').onsubmit=async ev=>{ev.preventDefault();const f=$('#lf-fecha').value,msg=$('#lf-msg');if(!f){msg.textContent='Elegí la fecha del test.';return}
-    const by={};let bad='';ov.querySelectorAll('[data-lj]').forEach(i=>{if(i.value==='')return;const c=TCAMPOS.find(x=>x.k===i.dataset.lk),n=Number(i.value);if(!isFinite(n)||n<c.min||n>c.max){bad=bad||`${name(S.ents[i.dataset.lj])} · ${c.l}: entre ${c.min} y ${c.max} ${c.u}.`;i.focus();return}(by[i.dataset.lj]=by[i.dataset.lj]||{})[c.k]=n});
+    const by={};let bad='',badEl=null;ov.querySelectorAll('[data-lj]').forEach(i=>{if(i.value==='')return;const k=i.dataset.lk,n=num(i.value),who=name(S.ents[i.dataset.lj]),o=(by[i.dataset.lj]=by[i.dataset.lj]||{});
+      if(k.startsWith('rm:')){const m=k.slice(3);if(!isFinite(n)||n<1||n>600){if(!bad){bad=`${who} · ${titleCase(m)}: entre 1 y 600 kg.`;badEl=i}return}(o.rm=o.rm||{})[m]=Math.round(n*2)/2;return}
+      const c=TCAMPOS.find(x=>x.k===k);if(!isFinite(n)||n<c.min||n>c.max){if(!bad){bad=`${who} · ${c.l}: entre ${c.min} y ${c.max} ${c.u}.`;badEl=i}return}o[k]=n});
     if(!bad)for(const[id,d]of Object.entries(by)){if(d.t10&&d.t20&&d.t10>=d.t20||d.t20&&d.t30&&d.t20>=d.t30){bad=`${name(S.ents[id])}: los tiempos tienen que crecer de 10 a 30 m.`;break}}
-    if(bad){msg.textContent=bad;return}const ids=Object.keys(by);if(!ids.length){msg.textContent='No cargaste ningún valor.';return}
-    let n=0;for(const id of ids){const d=by[id];if(await write(()=>S.db.collection('tests').add({...d,fecha:f,entrenadoId:id,ts:Date.now()}))){n++;await addHist(id,'Evaluación física','Test: '+TCAMPOS.filter(c=>d[c.k]!=null).map(c=>`${c.l} ${nfx(d[c.k],c.d)} ${c.u}`).join(' · '),f)}}
+    if(bad){msg.textContent=bad;if(badEl){const p=badEl.closest('[data-lpane]');if(p&&p.hidden)ov.querySelector(`[data-ltab="${p.dataset.lpane}"]`)?.click();badEl.focus()}return}
+    const ids=Object.keys(by).filter(id=>Object.keys(by[id]).length);if(!ids.length){msg.textContent='No cargaste ningún valor.';return}
+    let n=0;for(const id of ids){const d=by[id],e=S.ents[id];
+      if(await write(()=>S.db.collection('tests').add({...d,fecha:f,entrenadoId:id,ts:Date.now()}))){n++;
+        if(d.rm&&e)await guardarRmCoach(e,{...(e.rm||{}),...d.rm},'Marcas actualizadas');
+        const pc=d.peso??ultimoTest(id).peso?.v;
+        await addHist(id,'Evaluación física','Test: '+[TCAMPOS.filter(c=>d[c.k]!=null).map(c=>`${c.l} ${nfx(d[c.k],c.d)} ${c.u}`).join(' · '),
+          d.rm?'1RM '+Object.entries(d.rm).map(([k,v])=>{const r=fzaRel(v,pc);return `${titleCase(k)} ${nfx(v,v%1?1:0)} kg${r?` (${nfx(r,2)}× PC)`:''}`}).join(' · '):''].filter(Boolean).join(' · '),f)}}
     toast(plural(n,'test guardado','tests guardados'));closeSheet()}}
 document.addEventListener('click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-tnew],[data-tedit],[data-eqnew],[data-eqedit],[data-eqsel],[data-eqlote]');if(!t)return;const D=t.dataset;
   if(D.tnew!=null){S.tArm=null;openSheet('__test','ver',{eid:D.tnew});return}

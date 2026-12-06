@@ -995,3 +995,7 @@ nav.tabs .ti{display:none;width:1.375rem;height:1.375rem;flex:none}
 .eq-filt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
 .eq-filt .chip small{opacity:.65;font-weight:500;margin-left:2px}
 .eq-fl{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#8a8a8a);min-width:52px}
+/* carga de tests: fuerza relativa (kg ÷ peso corporal) debajo de cada RM */
+.eq-t .l-rel{display:block;font-size:.6875rem;font-weight:600;color:var(--muted);margin-top:2px;min-height:1em}
+.eq-t .l-rel.nuevo{color:var(--ink)}
+.eq-t.lote td{vertical-align:top}
