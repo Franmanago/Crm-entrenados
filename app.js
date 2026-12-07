@@ -1725,10 +1725,12 @@ function bindAsignar(arg){
       const doc={entrenadoId:id,nombre:arg.nom||p.nombre,estado:'cola',fechaSugerida:arg.f||iso(today()),duracionSemanas:p.duracionSemanas||4,
         secciones:secs,plantillaId:pv,notas:p.notas||'',controlCarga:!!p.controlCarga,bienestar:!!p.bienestar,creada:Date.now()};
       if(p.ajusteWellness)doc.ajusteWellness=true;
+      if(p.equipoId)doc.deEquipo=p.equipoId;
       const uniforme=!varsDe(p.secciones).length&&new Set((p.secciones||[]).map(s=>(s.dias||[]).length)).size<=1;
       if(uniforme&&p.distribucion&&p.distribucion.length)doc.distribucion=clone(p.distribucion);else{const rot=rotacion(diasDe(doc),Number(e.estimulos),doc.duracionSemanas);if(rot)doc.distribucion=rot}
       if(arg.ya){const t=iso(today());doc.estado='activa';doc.fechaEntrega=t;
-        for(const a of rutDe(id).filter(x=>x.estado==='activa'&&!x.equipo))await write(()=>S.db.collection('rutinas').doc(a._id).update({estado:'finalizada',fechaFin:t}))}
+        /* la propia activa se cierra; si la plantilla es de un equipo, también el gimnasio de la temporada de ese equipo (si no, quedan dos gimnasios) */
+        for(const a of rutDe(id).filter(x=>x.estado==='activa'&&(!x.equipo||(p.equipoId&&x.equipo.eq===p.equipoId&&x.equipo.parte==='gym'))))await write(()=>S.db.collection('rutinas').doc(a._id).update({estado:'finalizada',fechaFin:t}))}
       if(await write(()=>S.db.collection('rutinas').add(doc))){n++;
         if(arg.ya){await ensureToken(e);await write(()=>S.db.collection('entrenados').doc(id).update({ultRutina:iso(today()),modalidad:'Periodizada'}));await addHist(id,'Rutina',`Entregada: ${doc.nombre||'Rutina'}`)}}
     }
@@ -3236,7 +3238,7 @@ function bindTpEnt(a){const ov=$('#overlay');
       for(const parte of partes){const doc=epRutina(t,q,e,a.a,a.b,{carga:a.carga,bien:a.bien,parte,sep:partes.length>1});if(!epDiasCon(doc)){vac++;continue}
         const prev=rutDe(id).find(r=>r.equipo&&r.equipo.tid===t._id&&r.equipo.desde===a.a&&(r.equipo.parte||'todo')===parte);
         /* del plan anterior de este equipo se cierra solo lo que se pisa con esta parte (juntos pisa todo; pista no toca el gimnasio) */
-        for(const r of rutDe(id).filter(r=>r.estado==='activa'&&r!==prev&&r.equipo&&r.equipo.eq===q._id&&epSolapa(r.equipo.parte,parte)))await write(()=>S.db.collection('rutinas').doc(r._id).update({estado:'finalizada',fechaFin:hoy}));
+        for(const r of rutDe(id).filter(r=>r.estado==='activa'&&r!==prev&&((r.equipo&&r.equipo.eq===q._id&&epSolapa(r.equipo.parte,parte))||(!r.equipo&&r.deEquipo===q._id&&parte!=='pista'))))await write(()=>S.db.collection('rutinas').doc(r._id).update({estado:'finalizada',fechaFin:hoy}));
         const ok=prev?await write(()=>S.db.collection('rutinas').doc(prev._id).set(doc)):await write(()=>S.db.collection('rutinas').add(doc));
         if(ok){n++;okJ=true;await addHist(id,'Rutina',`Plan del equipo ${q.nombre}: ${doc.nombre.split(' · ').slice(1).join(' · ')}`)}}
       if(okJ){await ensureToken(e);await write(()=>S.db.collection('entrenados').doc(id).update({ultRutina:hoy,modalidad:'Periodizada'}))}}
