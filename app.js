@@ -726,6 +726,7 @@ function renderSheet0(){
   if(openId==='__tpsem'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Semana '+(a.i+1),tpSemHTML(a));ov.querySelector('.sheet').classList.add('wide');bindTpSem(a);return}
   if(openId==='__tpaj'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Ajustar carga',tpAjHTML(a));bindTpAj(a);return}
   if(openId==='__tptab'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Tabla de la temporada',tpTabHTML(a));ov.querySelector('.sheet').classList.add('wide');bindTpTab(a);return}
+  if(openId==='__eqmet'){const a=sheetArg||{};if(!(S.equipos||[]).find(x=>x._id===a.eq)){closeSheet();return}ov.innerHTML=shell('Estímulos metabólicos con Claude',metHTML(a));ov.querySelector('.sheet').classList.add('wide');bindMet(a);return}
   if(openId==='__eqimp'){const a=sheetArg||{};if(!(S.equipos||[]).find(x=>x._id===a.eq)){closeSheet();return}ov.innerHTML=shell('Gimnasio del equipo con Claude',eqImpHTML(a));bindEqImp(a);return}
   if(openId==='__tpent'){const a=sheetArg||{};if(!(S.temps||[]).find(x=>x._id===a.tid)){closeSheet();return}ov.innerHTML=shell('Entregar al plantel',tpEntHTML(a));bindTpEnt(a);return}
   if(openId==='__prot'){const a=sheetArg||{};ov.innerHTML=shell('Protocolos de test',protFormHTML(a));ov.querySelector('.sheet').classList.add('wide');bindProt(a);return}
@@ -2600,7 +2601,7 @@ function renderEquipos(){
   const cell=(e,c)=>{const x=U[e.id][c.k];return x?`<td class="num">${nfx(x.v,c.d)}</td>`:'<td class="num muted">—</td>'};
   el.innerHTML=top+`${eqs.length>1?`<div class="chips eq-chips">${eqs.map(x=>`<button class="chip" type="button" data-eqsel="${esc(x._id)}" aria-pressed="${x._id===q._id}">${esc(x.nombre)}</button>`).join('')}</div>`:''}
   <div class="card"><div class="pad eq-head"><div><h3>${esc(q.nombre)}</h3><p class="hint">${esc([q.deporte,q.categoria].filter(Boolean).join(' · ')||'Equipo')} · ${plural(js.length,'jugador','jugadores')}</p></div>
-    <div class="actions"><button class="btn" type="button" data-eqedit="${esc(q._id)}">Editar equipo y plantel</button>${js.length?`<button class="btn" type="button" data-eqia="${esc(q._id)}">Gimnasio con Claude</button>`:''}${js.length?`<button class="btn pri" type="button" data-eqlote="${esc(q._id)}">Cargar tests del plantel</button>`:''}</div></div>
+    <div class="actions"><button class="btn" type="button" data-eqedit="${esc(q._id)}">Editar equipo y plantel</button>${js.length?`<button class="btn" type="button" data-eqia="${esc(q._id)}">Gimnasio con Claude</button>`:''}${js.length?`<button class="btn" type="button" data-eqmet="${esc(q._id)}">Estímulos metabólicos con Claude</button>`:''}${js.length?`<button class="btn pri" type="button" data-eqlote="${esc(q._id)}">Cargar tests del plantel</button>`:''}</div></div>
     ${js.length?`<div class="eq-kpis">${eqKpis(q).map((k,i)=>kpiCell(q,i,k,js,U)).join('')}<div><b>${sinTest+viejos}</b><span>${sinTest?plural(sinTest,'sin test','sin test'):'sin tests pendientes'}${viejos?` · ${viejos} con más de 8 semanas`:''}</span></div></div>
     <div class="tbl-wrap"><table class="eq-t"><thead><tr><th>Jugador</th><th>Posición</th><th>Último test</th>${TCAMPOS.filter(c=>c.k!=='peso').map(c=>`<th class="num">${c.l} <small>${c.u}</small></th>`).join('')}<th class="num">Peso <small>kg</small></th>${mov.map(m=>`<th class="num">${esc(titleCase(m))} <small>kg · ×PC</small></th>`).join('')}<th></th></tr></thead>
     <tbody>${js.map(e=>{const s=semanasDesde(U[e.id].fecha);return `<tr><td><button class="lnk" type="button" data-open="${esc(e.id)}">${esc(name(e))}</button></td><td>${esc(e.posicion||'—')}</td>
@@ -3326,6 +3327,70 @@ function bindEqImp(a){const ov=$('#overlay');const q=(S.equipos||[]).find(x=>x._
     if(!await write(()=>ref.set(R)))return;S.plantillas[ref.id]=R;
     const sel=new Set((q.jugadores||[]).filter(id=>S.ents[id]&&isAct(S.ents[id])));
     toast('Plantilla «'+R.nombre+'» guardada');openSheet('__asig','edit',{pid:ref.id,sel:new Set((q.jugadores||[]).filter(id=>S.ents[id])),nom:R.nombre,ya:true})}}
+/* ----- estímulos metabólicos del equipo con Claude (pista: continuos, intermitentes, RSA y sprint; nada de gimnasio)
+   1) copiar el pedido (plantel con posición y tests, fechas y sesiones) 2) pegar la respuesta → plantilla de equipo
+   3) se entrega a cada jugadora como rutina «Pista» (parte:'pista'): convive con su rutina de gimnasio, que no se toca. ----- */
+const lunesDe=s=>{const d=parse(s)||today();d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)};
+const semEntre=(a,b)=>Math.max(1,Math.floor(days(parse(b),parse(a))/7)+1);
+function metPedido(q,a){const js=(q.jugadores||[]).map(id=>S.ents[id]).filter(e=>e&&isAct(e)),hoy=iso(today()),d90=iso(new Date(today().getTime()-90*864e5));
+  const anon=t=>{let x=String(t||'');js.forEach(e=>String(e.nombre||'').trim().split(/\s+/).filter(w=>w.length>2).concat([String(e.nombre||'').trim()]).sort((u,v)=>v.length-u.length).forEach(w=>{x=x.split(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi')).join(e.id)}));return x};
+  const posV=(S.cfg.posiciones&&S.cfg.posiciones.length?S.cfg.posiciones:['Extremo','Pivote','Armador','Arquero']);
+  const L=['PEDIDO DE ESTÍMULOS METABÓLICOS · entrená. (seguí la Guía de estímulos metabólicos del proyecto)',
+    `Equipo: ${q.deporte||'Handball'}${q.categoria?' · '+q.categoria:''} · Fecha: ${hoy} · ${plural(js.length,'jugador/a','jugadores/as')}`,
+    'Posiciones válidas (en "posicion" usá estos nombres exactos): '+posV.join(', '),
+    `Período: desde el lunes ${a.desde} hasta el ${a.hasta} → ${a.sem} ${a.sem===1?'semana':'semanas'} (una sección por semana y por posición, en orden).`,
+    `Sesiones de pista por semana: ${a.ses}. Solo estímulos metabólicos y de velocidad en campo (nada de gimnasio: ya tienen su rutina de fuerza aparte).`,
+    '','CONTEXTO: '+(anon(a.ctx).replace(/\s+/g,' ').trim()||'—'),'','JUGADORES (sin nombres, solo ID)'];
+  const G={};js.forEach(e=>{const k=e.posicion||'Sin posición';(G[k]=G[k]||[]).push(e)});
+  Object.keys(G).sort().forEach(k=>{L.push('',`== ${k.toUpperCase()} · ${G[k].length} ==`);
+    G[k].forEach(e=>{const u=ultimoTest(e.id),T=[];
+      if(u.vam)T.push(`VAM ${nfx(u.vam.v,2)} m/s (${u.vam.f})`);['t10','t20','t30'].forEach(c=>{if(u[c])T.push(`${c.slice(1)} m ${nfx(u[c].v,2)} s`)});
+      if(u.yoyo)T.push('Yo-Yo IR1 '+u.yoyo.v);if(u.cmj)T.push(`CMJ ${nfx(u.cmj.v,1)} cm`);if(u.peso)T.push(`peso ${nfx(u.peso.v,1)} kg`);
+      L.push(`- ${e.id} · ${e.nivel||'nivel sin definir'} · gimnasio ${Number(e.estimulos)||'?'}×/sem · Tests: ${T.join(' · ')||'sin tests'}${u.vam?'':' → sin VAM: dosificar por RPE y tiempo'}${u.t10||u.t20||u.t30?'':' · sin sprint: sprints a esfuerzo máximo por distancia'}`);
+      (S.hist||[]).filter(h=>h.entrenadoId===e.id&&(h.fecha||'')>=d90&&/^(Lesión|Ausencia|Evaluación física|Meta)$/.test(h.tipo||'')).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||'')).slice(0,4)
+        .forEach(h=>L.push(`  ${h.fecha} · ${h.tipo}: ${anon(h.detalle)}`));
+      if(String(e.obs||'').trim())L.push('  Obs.: '+anon(e.obs).replace(/\s+/g,' '))})});
+  const prev=(S.rutinas||[]).filter(r=>r.equipo&&r.equipo.eq===q._id&&r.equipo.parte==='pista').sort((x,y)=>(y.fechaEntrega||'').localeCompare(x.fechaEntrega||''))[0];
+  if(prev)L.push('',`Plan de pista anterior: «${anon(prev.nombre)}», desde ${prev.fechaEntrega}, ${(prev.secciones||[]).length} secciones.`);
+  L.push('','Pedido: armá los estímulos metabólicos con las demandas propias de cada posición. (agregá acá lo que quieras)');return L.join('\n')}
+function metHTML(a){const q=(S.equipos||[]).find(x=>x._id===a.eq)||{};a.sem=semEntre(a.desde,a.hasta);a.pedido=metPedido(q,a);
+  return `<form id="mtf" class="form pad"><p class="hint full">Estímulos de pista (continuos, intermitentes, repeticiones de sprint), con las demandas de cada posición. Si no hay VAM ni sprint cargados, Claude los dosifica por tiempo y esfuerzo percibido (RPE). Cada jugador/a lo recibe en su link como <b>Pista</b>, al lado de su rutina de gimnasio, que no se toca.</p>
+    <label>Desde (lunes)<input id="mt-a" type="date" value="${esc(a.desde)}"></label><label>Hasta<input id="mt-b" type="date" value="${esc(a.hasta)}"></label>
+    <label>Sesiones de pista por semana<input id="mt-s" type="number" min="1" max="5" value="${esc(a.ses)}"></label><p class="hint" style="align-self:end">${plural(a.sem,'semana','semanas')} · una sección por semana y por posición.</p>
+    <label class="full">Contexto<textarea id="mt-c" rows="3">${esc(a.ctx)}</textarea></label>
+    <div class="full actions"><button class="btn" type="button" data-mtcopy>1. Copiar pedido para Claude</button></div>
+    ${a.verP?`<label class="full">Pedido (si no se copió, seleccioná todo y copialo)<textarea id="mt-ped" rows="6" readonly>${esc(a.pedido)}</textarea></label>`:''}
+    <label class="full">2. Respuesta de Claude<textarea id="mt-txt" rows="8" placeholder="Pegá acá todo el bloque de código que te dio Claude">${esc(a.txt||'')}</textarea></label>
+    <p class="hint full" id="mt-msg" role="alert">${esc(a.err||'')}</p>
+    <div class="full actions"><span style="flex:1"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="submit">Guardar y entregar al plantel</button></div></form>`}
+function bindMet(a){const ov=$('#overlay');const q=(S.equipos||[]).find(x=>x._id===a.eq);
+  const leer=()=>{a.desde=lunesDe($('#mt-a').value||a.desde);a.hasta=$('#mt-b').value||a.hasta;if(a.hasta<a.desde)a.hasta=iso(new Date(parse(a.desde).getTime()+6*864e5));a.ses=Math.max(1,Math.min(5,Number($('#mt-s').value)||2));a.ctx=$('#mt-c').value;a.txt=$('#mt-txt').value};
+  ov.onchange=ev=>{if(['mt-a','mt-b','mt-s'].includes(ev.target.id)){leer();renderSheet()}};
+  ov.onclick=ev=>{if(ev.target===ov||ev.target.closest('[data-close]')){closeSheet();return}
+    if(ev.target.closest('[data-mtcopy]')){leer();a.pedido=metPedido(q,a);
+      const fb=()=>{const ta=document.createElement('textarea');ta.value=a.pedido;ta.style.cssText='position:fixed;opacity:0;top:0;left:0';ov.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();return ok};
+      const fin=ok=>{if(ok)toast('Pedido copiado: pegalo en el proyecto de Claude');else{a.verP=true;renderSheet();const p=$('#mt-ped');if(p){p.focus();p.select()}toast('No se pudo copiar solo: copialo desde el cuadro')}};
+      const pr=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(a.pedido):null;if(pr)pr.then(()=>fin(true),()=>fin(fb()));else fin(fb())}};
+  $('#mtf').onsubmit=async ev=>{ev.preventDefault();leer();
+    const R={nombre:'Pista · '+(q.nombre||'Equipo'),tipo:'equipo',duracionSemanas:a.sem,notas:'',secciones:[]};
+    try{iaImportar(a.txt,R)}catch(x){a.err=x.message;renderSheet();return}
+    R.tipo='equipo';R.equipoId=q._id;R.parte='pista';R.creada=Date.now();const ref=S.db.collection('plantillas').doc();
+    if(!await write(()=>ref.set(R)))return;S.plantillas[ref.id]=R;
+    const n=await metEntregar(q,R,ref.id,a.desde);toast(`Plantilla guardada · ${plural(n,'plan de pista entregado','planes de pista entregados')}`);closeSheet()}}
+/* una rutina «Pista» por jugador/a con las secciones de su posición; reemplaza solo el plan de pista anterior del mismo equipo */
+async function metEntregar(q,R,pid,desde){let n=0;const hoy=iso(today());
+  for(const id of (q.jugadores||[])){const e=S.ents[id];if(!e||!isAct(e))continue;
+    const {secs}=seccionesPara(R,e);if(!secs.length)continue;
+    for(const r of S.rutinas.filter(x=>x.entrenadoId===id&&x.estado==='activa'&&x.equipo&&x.equipo.eq===q._id&&x.equipo.parte==='pista'))await write(()=>S.db.collection('rutinas').doc(r._id).update({estado:'finalizada',fechaFin:hoy}));
+    const nd=Math.max(...secs.map(s=>(s.dias||[]).length));
+    const doc={entrenadoId:id,nombre:R.nombre,estado:'activa',fechaEntrega:desde,duracionSemanas:secs.length,secciones:secs,distribucion:secs.map(s=>(s.dias||[]).map((_,j)=>j)),
+      plantillaId:pid,notas:R.notas||'',controlCarga:R.controlCarga!==false,bienestar:R.bienestar!==false,...(R.ajusteWellness?{ajusteWellness:true}:{}),
+      equipo:{eq:q._id,parte:'pista',met:true,desde:0,hasta:secs.length-1,ts:Date.now()},creada:Date.now()};
+    if(!nd)continue;
+    if(await write(()=>S.db.collection('rutinas').add(doc))){n++;await ensureToken(e);await addHist(id,'Rutina',`Entregada: ${doc.nombre} (pista, ${plural(secs.length,'semana','semanas')} desde ${fmtShort(desde)})`)}}
+  return n}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-eqmet]');if(!b)return;const lun=lunesDe(iso(today()));
+  openSheet('__eqmet','ver',{eq:b.dataset.eqmet,desde:lun,hasta:iso(new Date(parse(lun).getTime()+27*864e5)),ses:2,ctx:'Fuera de temporada hasta el inicio de la pretemporada. Entrenan solas, sin cancha del club: plaza, pista o calle. Objetivo: llegar a la pretemporada con base aeróbica e intermitente sin lesiones.'})});
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-eqia]');if(!b)return;openSheet('__eqimp','ver',{eq:b.dataset.eqia})});
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-tpent],[data-tppdf],[data-epform],[data-protos]');if(!b)return;const D=b.dataset;
   if(D.protos!=null){openSheet('__prot','ver',{});return}
