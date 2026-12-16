@@ -694,7 +694,9 @@ function openSheet(id,mode,arg){if(id!==openId){S.asW=0;S.asSec=null}openId=id;s
   const ov=$('#overlay'),t=ov.querySelector('.sheet-h h3');if(t)ov.setAttribute('aria-label',t.textContent);
   if(!ov.open){if(typeof ov.showModal==='function')ov.showModal();else ov.setAttribute('open','')}}
 function closeSheet(){const ov=$('#overlay');_shId=null;_shK='';openId=null;bulk=null;
-  if(ov.open){if(typeof ov.close==='function')ov.close();else ov.removeAttribute('open')}ov.innerHTML='';delete ov.dataset.warned}
+  if(ov.open){if(typeof ov.close==='function')ov.close();else ov.removeAttribute('open')}delete ov.dataset.warned;
+  /* la hoja se vacía cuando terminó la animación de salida (si mientras tanto se abrió otra, no se toca) */
+  clearTimeout(ov._vaciar);ov._vaciar=setTimeout(()=>{if(!ov.open)ov.innerHTML=''},sinMovimiento()?0:280)}
 (()=>{const ov=$('#overlay');
   /* Esc / gesto atrás: antes de cerrar, respetar cambios sin guardar del editor y cerrar el autocompletar si está abierto */
   ov.addEventListener('cancel',ev=>{
@@ -714,7 +716,7 @@ function conservar(root,fn){if(!root)return fn();const inn=[...root.querySelecto
 let _shK='',_shId=null;
 function renderSheet(){const ov=$('#overlay'),sh=ov.querySelector('.sheet'),k=openId+'|'+sheetMode,same=!!sh&&_shId===openId,keep=same&&_shK===k,st=keep?sh.scrollTop:0;
   const go=()=>renderSheet0();if(keep)conservar(ov,go);else go();
-  const n=ov.querySelector('.sheet');if(n){if(same)n.classList.add('noanim');if(keep)n.scrollTop=st}
+  const n=ov.querySelector('.sheet');if(n){if(same)n.classList.add('noanim');if(same&&!keep)n.classList.add('cambio');if(keep)n.scrollTop=st}
   _shK=k;_shId=openId}
 function renderSheet0(){
   const ov=$('#overlay');
@@ -2303,7 +2305,7 @@ function renderCalendario(){
   if(c.vista==='semana'&&!S.calScrolled){S.calScrolled=1;const cw=el.querySelector('.cw-body');if(cw){const first=el.querySelector('.cw-ev');if(first)cw.scrollTop=Math.max(0,first.offsetTop-24)}}
 }
 function calBuscar(id){const [a,b]=calRango();return calEventos(addD(a,-1),addD(b,1)).find(e=>e.id===id)}
-function calNav(n){const c=calSt(),r=parse(c.ref);if(n===0)c.ref=iso(today());else if(c.vista==='dia')c.ref=iso(addD(r,n));else if(c.vista==='semana')c.ref=iso(addD(r,7*n));else c.ref=iso(new Date(r.getFullYear(),r.getMonth()+n,1));renderCalendario()}
+function calNav(n){const c=calSt(),r=parse(c.ref);if(n===0)c.ref=iso(today());else if(c.vista==='dia')c.ref=iso(addD(r,n));else if(c.vista==='semana')c.ref=iso(addD(r,7*n));else c.ref=iso(new Date(r.getFullYear(),r.getMonth()+n,1));conTransicion(renderCalendario)}
 function gcalEvUrl(ev){const fmt=(f,m)=>f.replace(/-/g,'')+(m==null?'':'T'+pad(Math.floor(m/60))+pad(m%60)+'00');
   const dates=ev.ini==null?`${fmt(ev.fecha)}/${fmt(iso(addD(parse(ev.fecha),1)))}`:`${fmt(ev.fecha,ev.ini)}/${fmt(ev.fecha,ev.ini+ev.dur)}`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.k==='ent'?'Entrenamiento · '+ev.tit:ev.tit)}&dates=${dates}&ctz=America/Argentina/Buenos_Aires&details=${encodeURIComponent(ev.sub||'')}`}
@@ -2365,7 +2367,10 @@ function expHTML(){const o=S.calExp;return `<div class="card pad">
 /* ---------- navegación ---------- */
 const VIEWS=['panel','lista','calendario','rutinas','equipos','ajustes'];
 /* Transición suave entre vistas con la View Transitions API; sin soporte, el cambio es inmediato como antes */
-function conTransicion(fn){if(!document.startViewTransition){fn();return}try{document.startViewTransition(fn)}catch(_){fn()}}
+function sinMovimiento(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}}
+/* Sin View Transitions (o si falla): la vista nueva entra igual con un fundido corto por CSS */
+function entrarVista(){const v=$('#v-'+S.view);if(!v||sinMovimiento())return;v.classList.remove('v-in');void v.offsetWidth;v.classList.add('v-in')}
+function conTransicion(fn){if(sinMovimiento()){fn();return}if(!document.startViewTransition){fn();entrarVista();return}try{document.startViewTransition(fn)}catch(_){fn();entrarVista()}}
 /* Varios cambios de datos que llegan juntos (al guardar se actualizan 2 o 3 colecciones) se dibujan una sola vez por cuadro */
 let _rq=0;function pedirRender(){if(_rq)return;_rq=requestAnimationFrame(()=>{_rq=0;render()})}
 function show(v){
@@ -2380,17 +2385,17 @@ function render0(){
   if(S.view==='panel')renderPanel();else if(S.view==='lista')renderLista();else if(S.view==='calendario')renderCalendario();else if(S.view==='rutinas')renderRutinas();else if(S.view==='equipos')renderEquipos();else if(!document.querySelector('#v-ajustes input:focus'))renderAjustes();
   if(openId&&openId!=='__bulk'&&sheetMode==='ver')renderSheet();
 }
-document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){if(location.hash!=='#'+b.dataset.view)location.hash=b.dataset.view;else show(b.dataset.view)}});
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){if(location.hash!=='#'+b.dataset.view)location.hash=b.dataset.view;else conTransicion(()=>show(b.dataset.view))}});
 window.addEventListener('hashchange',()=>conTransicion(()=>show(location.hash.slice(1))));
 (function(){const el=$('#v-calendario');if(!el)return;
   el.addEventListener('click',e=>{const c=calSt();const g=k=>e.target.closest('['+k+']');let b;
     if(b=g('data-cmov')){calNav(Number(b.dataset.cmov));return}
-    if(b=g('data-cvista')){c.vista=b.dataset.cvista;S.calScrolled=0;renderCalendario();return}
+    if(b=g('data-cvista')){c.vista=b.dataset.cvista;S.calScrolled=0;conTransicion(renderCalendario);return}
     if(b=g('data-cf')){c.f[b.dataset.cf]=!c.f[b.dataset.cf];renderCalendario();return}
     if(b=g('data-cev')){openSheet('__cev','ver',b.dataset.cev);return}
     if(b=g('data-cnew')){openSheet('__evf','edit',{fecha:b.dataset.cnew||c.ref,tipo:'evaluacion',dur:60});return}
     if(b=g('data-cexp')){openSheet('__cexp','ver');return}
-    if(b=g('data-cday')){if(c.vista==='dia')return;c.ref=b.dataset.cday;c.vista='dia';renderCalendario();return}
+    if(b=g('data-cday')){if(c.vista==='dia')return;c.ref=b.dataset.cday;c.vista='dia';conTransicion(renderCalendario);return}
     if(b=g('data-cslot')){const r=b.getBoundingClientRect(),m=Number(b.dataset.h0)+Math.floor((e.clientY-r.top)/0.8/30)*30;openSheet('__evf','edit',{fecha:b.dataset.cslot,hora:hhmm(m),tipo:'evaluacion',dur:60});return}});
   el.addEventListener('change',e=>{const s=e.target.closest('[data-cgym]');if(s){calSt().gym=s.value;renderCalendario()}});
 })();

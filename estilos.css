@@ -1006,3 +1006,46 @@ nav.tabs .ti{display:none;width:1.375rem;height:1.375rem;flex:none}
 .eq-kpis .kpi-sel select:hover,.eq-kpis .kpi-sel select:focus{border-bottom-color:var(--accent);outline:none}
 .eq-kpis .kpi-sel select option{color:#111;background:#fff}
 .eq-kpis .kpi-sel>span{display:block;font-size:.6875rem;margin-top:2px}
+
+/* ---- Transiciones suaves (cuadros, hojas y pestañas) ---- */
+:root{--ease-out:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: no-preference){
+  /* Cambio de pestaña: lo viejo se va rápido y lo nuevo entra con un fundido y una subida corta */
+  .fab{view-transition-name:boton-nuevo}
+  ::view-transition-old(root){animation:vt-sale .12s ease-in both}
+  ::view-transition-new(root){animation:vt-entra .26s var(--ease-out) both}
+  ::view-transition-group(encabezado),::view-transition-group(pestanas),::view-transition-group(boton-nuevo){animation-duration:.2s}
+  @keyframes vt-sale{to{opacity:0}}
+  @keyframes vt-entra{from{opacity:0;transform:translateY(6px)}}
+  /* Lo mismo para navegadores sin View Transitions */
+  .v-in{animation:vt-entra .26s var(--ease-out) both}
+
+  /* Hojas (ficha, editor, formularios): entran y salen deslizando, en vez de aparecer de golpe */
+  .sheet{animation:none}
+  dialog.overlay{transition:display .26s allow-discrete,overlay .26s allow-discrete}
+  dialog.overlay::backdrop{background:rgba(10,16,14,0);transition-duration:.24s}
+  dialog.overlay[open]::backdrop{background:rgba(10,16,14,.5)}
+  @starting-style{dialog.overlay[open]::backdrop{background:rgba(10,16,14,0)}}
+  dialog.overlay .sheet{transition:transform .28s var(--ease-out),opacity .2s ease}
+  dialog.overlay:not([open]) .sheet{transform:translateX(36px);opacity:0;transition-duration:.2s,.18s;transition-timing-function:ease-in}
+  @starting-style{dialog.overlay[open] .sheet:not(.noanim){transform:translateX(36px);opacity:0}}
+  @media (max-width:760px){
+    dialog.overlay:not([open]) .sheet{transform:translateY(56px)}
+    @starting-style{dialog.overlay[open] .sheet:not(.noanim){transform:translateY(56px);opacity:0}}
+  }
+  /* Dentro de una hoja, al pasar de "ver" a "editar" el contenido se funde */
+  .sheet.cambio .sheet-b{animation:vt-entra .22s var(--ease-out) both}
+
+  /* Menús, avisos y estados: cambios de color y fondo graduales */
+  nav.tabs button,.chip,.seg button,.btn,.x,.x-sm,.lnk-f,.ac-op,.row,.alist li,.cd-it,.dm-p button,.pmenu>button,.g-toc button,.qt,.tp-opt,.tpk-o,.ase-tg,.bl-tg{transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease}
+  .btn:active,.chip:active,nav.tabs button:active,.seg button:active{transform:scale(.97);transition-duration:.08s}
+  #toast:popover-open,#toast:not([hidden]){animation:aviso .22s var(--ease-out) both}
+  @keyframes aviso{from{opacity:0;translate:0 10px}}
+
+  /* Bloques y secciones plegables: abren y cierran con altura animada donde el navegador lo permite */
+  @supports (interpolate-size:allow-keywords){
+    :root{interpolate-size:allow-keywords}
+    details.g-sec::details-content{height:0;overflow:clip;transition:height .24s var(--ease-out),content-visibility .24s allow-discrete}
+    details.g-sec[open]::details-content{height:auto}
+  }
+}
