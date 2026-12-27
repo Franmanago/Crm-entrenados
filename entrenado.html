@@ -673,6 +673,30 @@ body.tmr-full #bnav{display:none}
 .calc-pc span{display:flex;flex-direction:column;background:var(--surface-2);border-radius:9px;padding:6px 9px}
 .calc-pc b{font-size:.9375rem}.calc-pc small{font-size:.7188rem;color:var(--muted)}
 .calc-save{width:100%}
+/* Mis entrenamientos: calendario del mes y del año (12/2026) */
+.cal-v{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
+.cal-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.cal-k span{display:flex;flex-direction:column;background:var(--surface-2);border-radius:10px;padding:10px 12px;min-width:0}
+.cal-k b{font-family:var(--display);font-weight:400;font-size:2.125rem;line-height:1.05}
+.cal-k small{font-size:.75rem;color:var(--muted)}.cal-k em{font-style:normal;font-size:.8125rem}
+.cal-n{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.cal-n>span{font-family:var(--display);font-size:1.5rem;line-height:1}
+.cal-n button{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:1.25rem;line-height:1;padding:0}
+.cal-n button:disabled{opacity:.3;cursor:default}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal-w{margin-bottom:5px;text-align:center;font-size:.75rem;font-weight:700;color:var(--muted)}
+.cal-d{aspect-ratio:1;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:.8125rem;color:var(--muted);background:var(--surface)}
+.cal-d.si{background:var(--ok-fill);border-color:var(--ok-line);color:var(--ok-ink);font-weight:700}
+.cal-d.fu{border-style:dashed;opacity:.6}
+.cal-d.hoy{outline:2px solid var(--ink);outline-offset:1px}
+.cal-a{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px}
+.cal-m{display:flex;flex-direction:column;justify-content:flex-start;border:0;background:none;color:var(--ink);text-align:left;padding:4px;border-radius:8px;min-width:0}
+.cal-m b{font-size:.8125rem}.cal-m small{font-size:.75rem;color:var(--muted)}
+.cal-m .cal-g{gap:2px;margin:4px 0}.cal-m .cal-d{border-width:1px;border-radius:3px}.cal-m .cal-d.hoy{outline-width:1px;outline-offset:0}
+.cal-m:disabled{cursor:default;opacity:.55}
+.cal-l{display:flex;gap:16px;margin:12px 0 8px;font-size:.75rem;color:var(--muted)}
+.cal-l span{display:flex;align-items:center;gap:6px}.cal-l i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line)}.cal-l i.si{background:var(--ok-fill);border-color:var(--ok-line)}
+@media (forced-colors:active){.cal-d.si,.cal-l i.si{forced-color-adjust:none}}
 /* Auditoría 12/2026 · guía web moderna */
 body{font-size-adjust:from-font;overflow-wrap:break-word}
 h1,h2,h3{text-wrap:balance}
@@ -890,6 +914,7 @@ function renderProgreso(){
   const E=D.entrenado,est=Number(E.estimulos)||3;
   let h=rutSwitch();
   if(D.rutina){const R=D.rutina,secs=R.secciones||[],S0=secs[secI]||{dias:[]},sem=R.fechaEntrega?Math.floor((today()-parse(R.fechaEntrega))/6048e5):0,dist=R.distribucion&&R.distribucion[sem%R.distribucion.length];h+=progRutinaHTML(R,S0,dist)}
+  h+=calHTML(est);
   h+=asisPanelHTML(est);
   const cr=(D.registros||[]).filter(r=>r.tipo==='carga');
   if(cr.length){const cw=[];for(let w=5;w>=0;w--){const i=isoW(today());i.setDate(i.getDate()-7*w);const f=new Date(i);f.setDate(f.getDate()+6);const v=cr.filter(r=>r.fecha>=iso(i)&&r.fecha<=iso(f)).reduce((a,r)=>a+(Number(r.datos?.min)||0)*(Number(r.datos?.rpe)||0),0);cw.push({i,v})}
@@ -952,6 +977,32 @@ function mmPickInner(){const G=mmG||{},ks=Object.keys(G),q=normN(mmQ);if(!ks.len
     const sub=bb(k)?'<small class="bs">Básico</small>':`<small>${q?esc(f.n)+' · ':f.k!=='otros'&&f.base?'Derivado · ':''}${n} ${n===1?'registro':'registros'}</small>`;
     return `<button type="button" class="mm-r" data-pej="${esc(k)}" aria-pressed="${k===progEj}"><span class="t"><b>${esc(x.nom)}</b>${sub}</span><span class="v">${nfx(best,best%1?1:0)}<small>${esc(u)}</small></span></button>`}).join('');
   return chips+(lista.length?`<div class="mm-l">${rows}</div>`:`<p class="nt" style="padding:8px 0">No hay ejercicios con «${esc(mmQ)}».</p>`)}
+/* ----- plan vigente en cada fecha: estHist guarda cada cambio de veces por semana {f, de, a} ----- */
+const asisIni=()=>asisRegs().map(r=>r.fecha).sort()[0]||null;
+function metaDias(a,b){const H=(D.entrenado.estHist||[]).slice().sort((x,y)=>x.f.localeCompare(y.f)),act=Number(D.entrenado.estimulos)||3;let t=0;
+  for(const d=parse(a);iso(d)<=b;d.setDate(d.getDate()+1)){const k=iso(d),c=H.find(h=>h.f>k);t+=(c?Number(c.de)||act:act)/7}return t}
+/* hechos y meta entre dos fechas: cuenta desde el primer registro y solo hasta hoy */
+function calRes(a,b){const i=asisIni(),h=iso(today());if(!i)return null;if(a<i)a=i;if(b>h)b=h;if(b<a)return null;
+  const n=new Set(asisRegs().filter(r=>r.fecha>=a&&r.fecha<=b).map(r=>r.fecha+r.item)).size,meta=Math.round(metaDias(a,b));
+  return {n,meta,p:meta?Math.min(100,Math.round(n/meta*100)):n?100:null}}
+/* ----- calendario: un cuadrado por día, pintado si entrenó ----- */
+const MES_L=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let calV='m',calF=null;
+const calMes=(y,m)=>calRes(iso(new Date(y,m,1)),iso(new Date(y,m+1,0)));
+function calDias(y,m,num,S){const h=iso(today()),o=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();let x='<span></span>'.repeat(o);
+  for(let j=1;j<=n;j++){const k=iso(new Date(y,m,j)),si=S.has(k),fu=k>h;x+=`<span class="cal-d${si?' si':fu?' fu':''}${k===h?' hoy':''}"${num?` role="img" aria-label="${j} de ${MES_L[m].toLowerCase()}${si?': entrené':fu?'':': no entrené'}"`:''}>${num?j:''}</span>`}return x}
+function calHTML(est){const t=today(),i=parse(asisIni())||t;if(!calF)calF=new Date(t.getFullYear(),t.getMonth(),1);
+  const y=calF.getFullYear(),m=calF.getMonth(),S=new Set(asisRegs().map(r=>r.fecha)),mes=calV==='m';
+  const k=(l,c)=>`<span><small>${l}</small><b>${c&&c.p!=null?c.p+'%':'—'}</b><em>${!c?'Sin registros':c.meta?`${c.n} de ${c.meta} entrenamientos`:`${c.n} ${c.n===1?'entrenamiento':'entrenamientos'}`}</em></span>`;
+  const ant=mes?new Date(y,m,1)>i:y>i.getFullYear(),sig=mes?new Date(y,m+1,1)<=t:y<t.getFullYear(),q=mes?'Mes':'Año';
+  const cuerpo=mes?`<div class="cal-g cal-w" aria-hidden="true">${['L','M','M','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cal-g">${calDias(y,m,true,S)}</div>`
+    :`<div class="cal-a">${MES_L.map((l,j)=>{const c=calMes(y,j);return `<button type="button" class="cal-m" data-calm="${j}"${c?'':' disabled'} aria-label="${l}: ${c?`${c.n} ${c.n===1?'entrenamiento':'entrenamientos'}${c.p!=null?', '+c.p+'%':''}. Ver el mes`:'sin registros'}"><b>${l}</b><span class="cal-g" aria-hidden="true">${calDias(y,j,false,S)}</span><small>${c?c.n+(c.p!=null?' · '+c.p+'%':''):'—'}</small></button>`}).join('')}</div>`;
+  return `<section class="card pad" id="cal"><div class="p-h"><b>Mis entrenamientos</b><span class="hint">plan: ${est} por semana</span></div>
+    <div class="tabs cal-v" role="tablist" aria-label="Ver calendario por"><button type="button" role="tab" data-calv="m" aria-selected="${mes}">Mes</button><button type="button" role="tab" data-calv="a" aria-selected="${!mes}">Año</button></div>
+    <div class="cal-k">${k(MES_L[m],calMes(y,m))}${k('Año '+y,calRes(y+'-01-01',y+'-12-31'))}</div>
+    <div class="cal-n"><button type="button" data-caln="-1" aria-label="${q} anterior"${ant?'':' disabled'}>‹</button><span aria-live="polite">${mes?MES_L[m]+' ':''}${y}</span><button type="button" data-caln="1" aria-label="${q} siguiente"${sig?'':' disabled'}>›</button></div>
+    ${cuerpo}<div class="cal-l"><span><i class="si"></i>Entrené</span><span><i></i>No entrené</span></div>
+    <p class="hint">El porcentaje compara lo que hiciste con las veces por semana de tu plan, desde tu primer registro y hasta hoy.</p></section>`}
 /* ----- asistencia por semana, mes, trimestre o semestre (el portal trae el último año) ----- */
 let asisV='mes';
 const MES_C=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -962,15 +1013,15 @@ function asisPeriodos(v){const t=today(),out=[];
     const lab=v==='mes'?MES_C[ini.getMonth()]:v==='tri'?'T'+(ini.getMonth()/3+1):(ini.getMonth()<6?'1.º sem':'2.º sem');
     out.push({a:iso(ini),b:iso(fin),lab,sub:v!=='mes'||!ini.getMonth()||k===n-1?yy:'',dias:Math.round((fin-ini)/864e5)+1,cur:!k})}
   return out}
-function asisPanelHTML(est){const a=asisRegs(),V=[['sem','Semana'],['mes','Mes'],['tri','Trimestre'],['sem6','Semestre']];
-  const Ps=asisPeriodos(asisV).map(p=>({...p,n:new Set(a.filter(r=>r.fecha>=p.a&&r.fecha<=p.b).map(r=>r.fecha+r.item)).size,meta:asisV==='sem'?est:Math.round(est*p.dias/7)}));
+function asisPanelHTML(est){const i0=asisIni(),a=asisRegs(),V=[['sem','Semana'],['mes','Mes'],['tri','Trimestre'],['sem6','Semestre']];
+  const Ps=asisPeriodos(asisV).map(p=>({...p,n:new Set(a.filter(r=>r.fecha>=p.a&&r.fecha<=p.b).map(r=>r.fecha+r.item)).size,meta:Math.round(metaDias(i0&&i0>p.a&&i0<=p.b&&asisV!=='sem'?i0:p.a,p.b))}));
   const cur=Ps[Ps.length-1],f0=a.map(r=>r.fecha).sort()[0],prev=Ps.filter(p=>!p.cur&&f0&&p.b>=f0),prom=prev.length?prev.reduce((s,p)=>s+p.n,0)/prev.length:null;
   const mx=Math.max(1,...Ps.map(p=>Math.max(p.n,p.meta)))*1.12,tot=Ps.reduce((s,p)=>s+p.n,0);
   const curL={sem:'Esta semana',mes:'Este mes',tri:'Este trimestre',sem6:'Este semestre'}[asisV],perL={sem:'por semana',mes:'por mes',tri:'por trimestre',sem6:'por semestre'}[asisV];
-  const pctMeta=cur.meta?Math.round(cur.n/cur.meta*100):0;
+  const cr=asisV==='sem'?null:calRes(cur.a,cur.b),pctMeta=cr?cr.p:cur.meta?Math.min(100,Math.round(cur.n/cur.meta*100)):null;
   return `<section class="card pad as-p"><div class="p-h"><b>Asistencia</b><span class="hint">meta: ${est} por semana</span></div>
     <div class="tabs as-v" role="tablist" aria-label="Agrupar asistencia">${V.map(([k,l])=>`<button type="button" role="tab" data-asv="${k}" aria-selected="${asisV===k}">${l}</button>`).join('')}</div>
-    <div class="as-k"><span><b>${cur.n}</b><small>${curL}${cur.meta?' · '+pctMeta+'% de la meta':''}</small></span><span><b>${prom==null?'—':nfx(prom,prom%1?1:0)}</b><small>promedio ${perL}</small></span><span><b>${tot}</b><small>${asisV==='sem'?'últimas 8 semanas':asisV==='mes'?'últimos 12 meses':asisV==='tri'?'últimos 4 trimestres':'último año'}</small></span></div>
+    <div class="as-k"><span><b>${cur.n}</b><small>${curL}${pctMeta!=null?' · '+pctMeta+'% de la meta'+(asisV==='sem'?'':' a hoy'):''}</small></span><span><b>${prom==null?'—':nfx(prom,prom%1?1:0)}</b><small>promedio ${perL}</small></span><span><b>${tot}</b><small>${asisV==='sem'?'últimas 8 semanas':asisV==='mes'?'últimos 12 meses':asisV==='tri'?'últimos 4 trimestres':'último año'}</small></span></div>
     <div class="bars as-b${Ps.length>8?' many':''}" role="img" aria-label="Entrenamientos ${perL}">${Ps.map(p=>`<div class="bar-c${p.cur?' cur':''}"><div class="bar-t"><i style="height:${p.n/mx*100}%" class="${p.n>=p.meta?'ok':''}"></i><em style="bottom:${p.meta/mx*100}%" title="Meta: ${p.meta}"></em></div><b>${p.n}</b><span>${esc(p.lab)}</span>${p.sub!=null?`<span class="as-y">${esc(p.sub||' ')}</span>`:''}</div>`).join('')}</div>
     <p class="hint">Cada barra es ${asisV==='sem'?'una semana':asisV==='mes'?'un mes':asisV==='tri'?'un trimestre':'un semestre'}. La línea punteada es la meta (${est} por semana); la barra se pinta de verde cuando la cumplís. ${cur.cur?'La última barra está en curso. ':''}Se suma un entrenamiento cuando tildás un ejercicio o tocás «Terminar día».</p></section>`}
 /* ----- calculadora de RM: elige la fórmula según el ejercicio y las repeticiones ----- */
@@ -1469,6 +1520,10 @@ document.addEventListener('click',ev=>{
   if(b=t.closest('[data-vista]')){vista=b.dataset.vista;conTransicion(()=>{render();window.scrollTo({top:0})});return}
   if(b=t.closest('[data-pej]')){progEj=b.dataset.pej;render();const x=document.getElementById('mm-top');x&&x.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(b=t.closest('[data-mmf]')){mmFam=b.dataset.mmf;const x=document.getElementById('mm-body');if(x)x.innerHTML=mmPickInner();return}
+  if(b=t.closest('[data-calv]')){calV=b.dataset.calv;animar(render);return}
+  if(b=t.closest('[data-calm]')){calF=new Date(calF.getFullYear(),Number(b.dataset.calm),1);calV='m';animar(render);return}
+  if(b=t.closest('[data-caln]')){const n=Number(b.dataset.caln),h=today(),i=parse(asisIni())||h;let f=calV==='m'?new Date(calF.getFullYear(),calF.getMonth()+n,1):new Date(calF.getFullYear()+n,calF.getMonth(),1);
+    const mn=new Date(i.getFullYear(),i.getMonth(),1),mx=new Date(h.getFullYear(),h.getMonth(),1);calF=f<mn?mn:f>mx?mx:f;render();const x=document.querySelector(`[data-caln="${n}"]:not(:disabled)`)||document.querySelector('[data-caln]:not(:disabled)');x&&x.focus({preventScroll:true});return}
   if(b=t.closest('[data-asv]')){asisV=b.dataset.asv;animar(render);return}
   if(b=t.closest('[data-calcsave]')){calcGuardar(b);return}
   if(b=t.closest('[data-calcde]')){const x=mmG&&mmG[b.dataset.calcde];if(x){const P=Object.entries(x.pts).sort((p,q)=>p[0].localeCompare(q[0])),f=P[P.length-1][0],n=normN(x.nom),d=(D.rmDefs||[]).find(z=>z&&z.mov&&(normN(z.mov)===n||n.includes(normN(z.mov))));const tp=famDe(x.nom).k;
