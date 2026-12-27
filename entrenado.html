@@ -9,6 +9,15 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icono.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icono2-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi rutina">
+<script>
+/* Ícono propio del entrenado. iPhone/iPad: sin manifiesto, el ícono guarda este mismo link (su almacenamiento es aparte del de Safari).
+   Resto: manifiesto propio, separado del de administración; el link queda guardado en el celular. */
+window.__ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!window.__ios){var ml=document.createElement('link');ml.rel='manifest';ml.href='entrenado.webmanifest?v=1';document.head.appendChild(ml)}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e});
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700;900&display=swap">
 <style>
@@ -599,6 +608,10 @@ body.tmr-full #bnav{display:none}
 .b2{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
 .b1{height:52px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:1.0625rem}
 .cs-t{padding:14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:.9062rem;white-space:pre-line}
+.ins-l{margin:0;padding-left:22px;display:grid;gap:8px}
+.ins-c{display:flex;align-items:center;gap:4px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.ins-c .ln{border:0;background:none;flex:1;width:auto;min-width:0}.ins-c .ln img{width:36px;height:36px;border-radius:9px;flex:none}
+.ins-c .ins-x{flex:none;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:1.25rem}
 .cs-ok{padding:12px 14px;border-radius:12px;background:var(--ok-soft);color:var(--ok);font-weight:700}
 .cs-chk{display:flex;gap:10px;align-items:flex-start;font-size:.9375rem;cursor:pointer}
 .cs-chk input{width:22px;height:22px;margin:0;accent-color:var(--lima);flex:none}
@@ -762,7 +775,7 @@ const parse=s=>{if(!s)return null;const [y,m,d]=s.split('-').map(Number);return 
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const fmt=s=>{const d=parse(s);return d?pad(d.getDate())+'/'+pad(d.getMonth()+1):''};
 const titleCase=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
-const token=new URLSearchParams(location.search).get('t')||location.hash.slice(1);
+let token=new URLSearchParams(location.search).get('t')||location.hash.slice(1);
 /* ---- avisos de cuota y de rutina ---- */
 const AV_DEF={pagoOn:true,rutinaOn:true,diasPago:3,diasRutina:5,pago:'Hola {nombre}! Tu cuota vence {cuando} ({fecha}). El valor es {monto}. Podés abonar en efectivo o por transferencia. ¡Gracias!',rutina:'Tu mes de entrenamiento se completa {cuando} ({fecha}). Con la renovación de la cuota te preparo la próxima rutina para que no cortes la continuidad.',alias:'',banco:'',wa:''};
 const moneyAR=n=>'$'+Math.round(n).toLocaleString('es-AR');
@@ -1215,6 +1228,17 @@ function fechaHTML(){
     <label class="fs-c fs-otra" aria-pressed="${fuera}">${fuera?fmt(fSel()):'Otra'}<small>fecha</small><input type="date" data-fotra="1" min="${iso(min)}" max="${hoy}" value="${fSel()}"></label></div>
     ${esHoy()?'':`<p class="fs-aviso">Estás cargando el <b>${esc(fLarga(fSel()))}</b>. Lo que tildes queda guardado en esa fecha. <button class="link" data-fecha="${hoy}">Volver a hoy</button></p>`}</div>`;
 }
+/* ===== Ícono en la pantalla de inicio ===== */
+const enApp=()=>navigator.standalone===true||['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches);
+window.addEventListener('appinstalled',()=>{store.set('miLink',token);store.set('instNo','1');window.__bip=null;alertMsg('Listo: ya tenés «Mi rutina» en tu pantalla');if(scr==='instalar')irA('inicio');else render()});
+async function instalar(){const e=window.__bip;if(!e){irA('instalar');return}
+  window.__bip=null;try{e.prompt();const c=await e.userChoice;if(c&&c.outcome==='accepted')store.set('miLink',token)}catch(_){irA('instalar')}}
+function renderInstalar(){setHead('Hola '+titleCase(D.entrenado.nombre).split(' ')[0]+'!','Tu ícono','Entrá a tu rutina sin buscar el link');
+  const P=window.__ios?['Tocá <b>Compartir</b> (el cuadrado con la flecha hacia arriba). Si no lo ves, tocá primero los tres puntos.','Bajá y elegí <b>Agregar a inicio</b>.','Tocá <b>Agregar</b>.']
+    :['Tocá el menú del navegador (los tres puntos).','Elegí <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.','Confirmá con <b>Instalar</b> o <b>Agregar</b>.'];
+  $('#main').innerHTML=`<div class="scr"><div class="ic-c"><b>Cómo ponerlo en tu ${window.__ios?'iPhone o iPad':'celular'}</b><ol class="ins-l">${P.map(x=>`<li>${x}</li>`).join('')}</ol><p class="nt">Te queda un ícono llamado «Mi rutina» que abre directo tu entrenamiento.</p></div>
+    <p class="nt-w" style="margin:0">Si abriste el link dentro de WhatsApp o Instagram y no encontrás esas opciones, abrilo primero en ${window.__ios?'Safari':'Chrome'}.</p>
+    <button type="button" class="b2" data-scr="inicio">Volver al inicio</button></div>`}
 /* ===== Inicio nuevo (como el prototipo): pantallas, barra de abajo y menú ===== */
 let novPrev=null,scr='inicio',menuOpen=false,mkTab='rm',novAb=null,consChk=false,consErr='',cambioA=null;
 const SVG=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -1257,6 +1281,7 @@ function renderInicio(){const E=D.entrenado,s=semInfo(),hoy=today();
     if(n&&!s.pend.length&&!s.enCurso)h+=`<div class="hero ok"><span class="k">Semana completa</span><h2>Hiciste ${n===1?'tu día':'los '+n+' días'} de esta semana</h2><span>El lunes se habilitan los días de la semana nueva.</span></div>`;
     h+=heroHTML(s);
     if(n)h+=`<div class="ic-c"><span>Esta semana <b>${hechos} de ${n}</b></span><div class="wk-ch" style="grid-template-columns:repeat(${Math.min(4,n)},minmax(0,1fr))">${s.dias.map(x=>`<span class="${x.f&&!(x.hoy&&!x.cerr)?'si':x.hoy?'mid':''}"><b>${esc(diaCorto(x.d,x.i))}</b>${chipDia(x,s)}</span>`).join('')}</div></div>`}
+  if(!enApp()&&store.get('instNo')!=='1')h+=`<div class="ins-c"><button type="button" class="ln" data-inst="1"><img src="icono2-192.png" alt="" width="36" height="36"><span class="t"><b>Poné tu rutina en la pantalla del celular</b><small>Entrás con un toque, sin buscar el link</small></span><span class="ch" aria-hidden="true">›</span></button><button type="button" class="ins-x" data-instno="1" aria-label="No mostrar más">×</button></div>`;
   const N=D.novedades||[];if(N.length&&(novNueva()||N[0].f>=iso(new Date(Date.now()-7*864e5))))h+=`<button type="button" class="ln" data-novab="${esc(N[0].id)}">${novNueva()?'<span class="dot" aria-hidden="true"></span>':''}<span class="t"><small>Novedad · ${N[0].f===iso(today())?'hoy':fmt(N[0].f)}</small><b>${esc(N[0].t)}</b></span><span class="ch" aria-hidden="true">›</span></button>`;
   h+=ultimoTestHTML();
   const ci=consInfo();if(ci&&!ci.ok)h+=`<button type="button" class="ln warn" data-scr="cons"><span class="t">${ci.c?'Tu entrenador actualizó el <b>consentimiento</b>. Aceptalo de nuevo.':'Te falta aceptar el <b>consentimiento</b>. Es una sola vez.'}</span><span class="ch" aria-hidden="true">›</span></button>`;
@@ -1327,13 +1352,13 @@ async function aceptarCons(btn){if(!document.getElementById('cs-chk')?.checked){
   btn.disabled=true;const {data,error}=await sb.rpc('portal_consent',{p_token:token});
   if(error){btn.disabled=false;alertMsg(errTxt(error));return}D.entrenado.consent=data;consErr='';alertMsg('Consentimiento aceptado. ¡Gracias!');render()}
 function setHead(hola,t,m){$('#hola').textContent=hola;$('#titulo').textContent=t;$('#meta').textContent=m||''}
-function navHTML(){const cur=scr==='progreso'?'marcas':['perfil','cons'].includes(scr)?'inicio':scr,nb=novNueva();
+function navHTML(){const cur=scr==='progreso'?'marcas':['perfil','cons','instalar'].includes(scr)?'inicio':scr,nb=novNueva();
   $('#bnav').innerHTML=`<div class="wrap">${NAV.map(([k,n,p])=>`<button type="button" class="bn" data-scr="${k}" aria-current="${cur===k?'page':'false'}">${SVG(p)}<span>${n}</span>${k==='nov'&&nb?'<span class="bdg" aria-label="hay novedades"></span>':''}</button>`).join('')}</div>`;
   $('#bnav').hidden=false;document.body.classList.add('con-nav');$('#h-menu').hidden=false}
 function menuHTML(){const m=$('#menu');if(!menuOpen){if(m.hidden||sinMov()){m.hidden=true;m.innerHTML='';m.classList.remove('sale');return}m.classList.add('sale');clearTimeout(m._t);m._t=setTimeout(()=>{if(!menuOpen){m.hidden=true;m.innerHTML='';m.classList.remove('sale')}},190);return}clearTimeout(m._t);m.classList.remove('sale');const E=D.entrenado,ci=consInfo();
   const it=(attr,t,tag)=>`<button type="button" class="mn-i" ${attr}><span>${t}</span>${tag?`<span class="tag-p">${tag}</span>`:''}</button>`;
   m.innerHTML=`<div class="mn-p" role="dialog" aria-modal="true" aria-label="Menú"><div class="mn-h"><span><b>${esc(titleCase(E.nombre))}</b><small>${esc([E.plan,E.estimulos?E.estimulos+' por semana':''].filter(Boolean).join(' · '))}</small></span><button type="button" class="mn-c" data-menux="1" aria-label="Cerrar menú">×</button></div>
-    ${it('data-scr="perfil"','Mi perfil y cuota')}${ci?it('data-scr="cons"','Consentimiento',ci.ok?'':'pendiente'):''}${it('data-scr="progreso"','Mi progreso')}${D.rutina?it('data-pdf="1"','Descargar rutina en PDF'):''}${it('data-tmr="1"','Timer')}</div><button type="button" class="mn-x" data-menux="1" aria-label="Cerrar menú"></button>`;
+    ${it('data-scr="perfil"','Mi perfil y cuota')}${ci?it('data-scr="cons"','Consentimiento',ci.ok?'':'pendiente'):''}${it('data-scr="progreso"','Mi progreso')}${D.rutina?it('data-pdf="1"','Descargar rutina en PDF'):''}${it('data-tmr="1"','Timer')}${enApp()?'':it('data-inst="1"','Poner en mi pantalla de inicio')}</div><button type="button" class="mn-x" data-menux="1" aria-label="Cerrar menú"></button>`;
   m.hidden=false;const c=m.querySelector('.mn-c');c&&c.focus()}
 function irA(k){if(k!=='nov')novPrev=null;rmEd=null;rmAdd=false;rmConf=null;rmErr='';scr=k;menuOpen=false;cambioA=null;if(k==='entrenar')abrirSes=true;if(k==='progreso')vista='progreso';else if(k==='entrenar')vista='rutina';conTransicion(()=>{render();window.scrollTo({top:0})})}
 /* redibujar sin perder el lugar: scroll, campo con foco y cursor */
@@ -1362,7 +1387,7 @@ function render0(){window.splashOff&&window.splashOff();
   if(scr==='nov'&&(D.novedades||[]).length){if(novPrev==null)novPrev=novVisto();store.set('novV:'+token,novKey(D.novedades[0]))}
   navHTML();menuHTML();
   if(scr!=='entrenar'&&scr!=='progreso'){$('#mini-h').hidden=true;document.body.classList.remove('mini-on')}
-  if(scr==='inicio')return renderInicio();if(scr==='marcas')return renderMarcas();if(scr==='nov')return renderNov();if(scr==='perfil')return renderPerfil();if(scr==='cons')return renderCons();
+  if(scr==='inicio')return renderInicio();if(scr==='marcas')return renderMarcas();if(scr==='nov')return renderNov();if(scr==='perfil')return renderPerfil();if(scr==='cons')return renderCons();if(scr==='instalar')return renderInstalar();
   vista=scr==='progreso'?'progreso':'rutina';
   if(vista==='progreso'){$('#mini-h').hidden=true;$('#titulo').textContent='Mi progreso';$('#meta').textContent=R?R.nombre||'':'';renderProgreso();return}
   if(!R){$('#titulo').textContent='Mi rutina';$('#meta').textContent='';$('#main').innerHTML='<div class="card msg"><h2>Tu rutina está en preparación</h2><p class="hint">Cuando tu entrenador la entregue, la vas a ver acá con este mismo link.</p></div>';return}
@@ -1447,7 +1472,7 @@ function render0(){window.splashOff&&window.splashOff();
     h+=`<div class="asis fin dia-fin${ya?' si':''}">${diaCerrado(dia)?`<span>✓ <b>${esc(dia.nombre)}</b> terminado ${esc(cuando())}</span><button class="link" data-dclose="1">Minimizar</button>`:(()=>{const its=(dia.bloques||[]).flatMap(itemsReales),n=its.filter(i=>regHoy(i.uid)).length,ini=esHoy()?sesIni(dia):0;
       return `<button class="asis-btn${n<its.length?' pend':''}" data-asis="${esc(dia.uid)}"><span>✓ Terminar ${esc(dia.nombre)}${esHoy()?'':' ('+esc(fLarga(fSel()))+')'}</span><small>${n} de ${its.length} ejercicios${ini?` · ⏱ <span data-reloj="${ini}">${reloj(Date.now()-ini)}</span>`:''}</small></button>`})()}</div>`}
 
-  h+='<p class="hint" style="text-align:center;margin-top:8px">Guardá este link en favoritos o agregalo a la pantalla de inicio.</p><div style="height:60px"></div><button class="tmr-fab" data-tmr="1" aria-label="Abrir timer" title="Timer">'+IC.tmr+'</button>';
+  h+='<p class="hint" style="text-align:center;margin-top:8px">'+(enApp()?'':'<button type="button" class="link" data-inst="1">Poner mi rutina en la pantalla del celular</button>')+'</p><div style="height:60px"></div><button class="tmr-fab" data-tmr="1" aria-label="Abrir timer" title="Timer">'+IC.tmr+'</button>';
   $('#main').innerHTML=h;
   miniH(dia?String(dia.nombre||''):'',secs.length>1?(S0.titulo||''):'',dia&&!gate&&!(diaCerrado(dia)&&!diaOpen)?dia:null);
 }
@@ -1504,6 +1529,8 @@ function logHTML(it,hoy,last){
 document.addEventListener('click',ev=>{
   const t=ev.target;let b;
   if(menuOpen&&t.closest('#menu [data-pdf],#menu [data-tmr]')){menuOpen=false;menuHTML()}
+  if(b=t.closest('[data-inst]')){if(menuOpen){menuOpen=false;menuHTML()}instalar();return}
+  if(b=t.closest('[data-instno]')){store.set('instNo','1');animar(render);alertMsg('Lo encontrás en el menú de arriba a la izquierda');return}
   if(b=t.closest('[data-scr]')){irA(b.dataset.scr);return}
   if(b=t.closest('[data-menu]')){menuOpen=true;menuHTML();return}
   if(b=t.closest('[data-menux]')){menuOpen=false;menuHTML();$('#h-menu').focus();return}
@@ -1824,12 +1851,15 @@ document.addEventListener('submit',async ev=>{
 });
 (async()=>{
   const cfg=window.APP_CONFIG||{};
-  if(!token)return fail('Falta tu link personal','Pedile a tu entrenador el link de tu rutina.');
+  /* sin link en la dirección (se abrió desde el ícono): el guardado al instalar y, si ya no sirve, el último que funcionó */
+  const cand=token?[token]:[...new Set([store.get('miLink'),store.get('ultLink')])].filter(Boolean);
+  if(!cand.length)return fail('Falta tu link personal','Abrí una vez el link que te mandó tu entrenador en este celular. Después entrás directo con el ícono.');
   if(!window.supabase||!cfg.SUPABASE_URL||/PEGAR/.test(cfg.SUPABASE_URL))return fail('La app no está configurada','Avisale a tu entrenador.');
   sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:false}});
-  const {data,error}=await sb.rpc('portal_get',{p_token:token});
+  let data=null,error=null;for(const x of cand){token=x;({data,error}=await sb.rpc('portal_get',{p_token:x}));if(error||data)break}
   if(error)return fail('No pudimos cargar tu rutina','Revisá tu conexión y volvé a abrir el link.');
   if(!data)return fail('Este link no es válido','Pedile a tu entrenador que te lo reenvíe.');
+  store.set('ultLink',token);if(cand.length>1&&token!==cand[0])store.set('miLink',token);
   D=data;D.videos=D.videos||{};
   /* puede haber dos rutinas activas: la propia y el plan del equipo (se elige arriba) */
   /* como mucho dos: la rutina propia más reciente y el plan del equipo más reciente; el selector aparece solo si están las dos */
