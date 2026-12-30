@@ -530,15 +530,19 @@ body.mini-on .tmr-fab{display:none}
 #finw{position:fixed;inset:0;z-index:80;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#C8F23A;color:#0C0F0E;overflow-y:auto;overscroll-behavior:contain;opacity:0;transition:opacity .1s}
 #finw::backdrop{background:transparent;overflow:hidden;overscroll-behavior:contain}
 #finw[open]:not([data-closing]){opacity:1}
-.fw{min-height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(28px,env(safe-area-inset-bottom,0px))}
-.fw-k{font-size:1.125rem;font-weight:500}
-.fw h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.5rem,13.5vw,5rem);line-height:.92;letter-spacing:.01em;text-transform:none}
-.fw-d{margin:0;font-size:1.25rem;font-weight:700;line-height:1.3}
-.fw-t{margin:0;font-size:1.0625rem;font-weight:500;font-variant-numeric:tabular-nums}
-.fw-a{display:flex;flex-direction:column;gap:6px;margin-top:22px}
-.fw-a button{border:0;font:inherit;font-weight:700;border-radius:16px;color:#0C0F0E;background:transparent}
-.fw-a .fw-ok{min-height:64px;background:#0C0F0E;color:#C8F23A;font-size:1.1875rem}
-.fw-a .fw-no{min-height:48px;font-size:1rem;text-decoration:underline;text-underline-offset:4px}
+.fw{min-height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(20px,env(safe-area-inset-bottom,0px))}
+/* título arriba a la izquierda: ajustarFin() le da el tamaño exacto para ocupar el 70% del ancho */
+.fw h1{align-self:flex-start;margin:0;font-family:var(--display);font-weight:400;font-size:15vw;line-height:.95;white-space:nowrap;outline:0}
+.fw-d{margin:10px 0 0;max-width:calc(var(--fw-w,70vw) + 8px);font-size:1.5rem;font-weight:700;line-height:1.2;text-wrap:balance}
+.fw-t{margin:auto 0 0;padding-top:32px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:1rem;font-weight:500;font-variant-numeric:tabular-nums}
+.fw-t b{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:400;font-size:3rem;line-height:1}
+.fw-t svg{width:30px;height:30px}
+/* aceptar: bloque negro grande · «todavía no»: solo texto, más chico y liviano */
+.fw-a{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:22px}
+.fw>h1+.fw-d+.fw-a{margin-top:auto;padding-top:32px}
+.fw-a button{border:0;font:inherit;color:#0C0F0E;background:transparent;border-radius:18px}
+.fw-a .fw-ok{width:100%;min-height:68px;background:#0C0F0E;color:#C8F23A;font-weight:700;font-size:1.25rem}
+.fw-a .fw-no{min-height:44px;padding:0 20px;font-weight:500;font-size:.9375rem}
 #finw :focus-visible{outline:3px solid #0C0F0E;outline-offset:3px}
 @media (prefers-reduced-motion:no-preference){
   #finw{opacity:1;clip-path:circle(0px at 50% 100%);transition:clip-path .38s cubic-bezier(.5,0,.8,.4)}
@@ -1768,10 +1772,13 @@ function quizasFin(uid,espera){const d=diaDeItem(uid);clearTimeout(finT);if(!d||
   /* un instante para que se vea el tilde; si en ese rato destildó, cambió de fecha o de pantalla, no aparece */
   finT=setTimeout(()=>{if(scr==='entrenar'&&f===fSel()&&diaCompleto(d)&&!diaCerrado(d))abrirFin(d)},espera??420)}
 function abrirFin(d){const w=$('#finw');if(!w||!w.showModal||w.open)return;const n=(d.bloques||[]).flatMap(itemsReales).length,i=esHoy()?sesIni(d):0,ms=i?Date.now()-i:0;
-  w.innerHTML=`<div class="fw"><span class="fw-k">${n===1?'Hiciste el ejercicio del día':`Hiciste los ${n} ejercicios`}</span><h1 id="fw-h">¿Terminamos?</h1><p class="fw-d">${esc(d.nombre||'Entrenamiento')}</p>${i&&ms<=SES_MAX?`<p class="fw-t">⏱ <span data-reloj="${i}">${reloj(ms)}</span> · desde las ${hhmm(i)}</p>`:esHoy()?'':`<p class="fw-t">${esc(cuando())}</p>`}
-    <div class="fw-a"><button type="button" class="fw-ok" data-fwok="${esc(d.uid)}" autofocus>Terminar entrenamiento</button><button type="button" class="fw-no" data-fwno="1">Todavía no</button></div></div>`;
-  delete w.dataset.closing;w.style.setProperty('--fw-r',Math.ceil(Math.hypot(innerWidth/2,innerHeight)+40)+'px');w.showModal();
+  w.innerHTML=`<div class="fw"><h1 id="fw-h" tabindex="-1" autofocus>¿Terminamos?</h1><p class="fw-d">${esc(d.nombre||'Entrenamiento')}</p>${i&&ms<=SES_MAX?`<p class="fw-t"><b>${IC.tmr}<span data-reloj="${i}">${reloj(ms)}</span></b><span>desde las ${hhmm(i)}</span></p>`:esHoy()?'':`<p class="fw-t">${esc(cuando())}</p>`}
+    <div class="fw-a"><button type="button" class="fw-ok" data-fwok="${esc(d.uid)}">Terminar entrenamiento</button><button type="button" class="fw-no" data-fwno="1">Todavía no</button></div></div>`;
+  delete w.dataset.closing;w.style.setProperty('--fw-r',Math.ceil(Math.hypot(innerWidth/2,innerHeight)+40)+'px');w.showModal();ajustarFin();document.fonts&&document.fonts.ready.then(ajustarFin);
   try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+/* «¿Terminamos?» ocupa el 70% del ancho con cualquier pantalla o tipografía */
+function ajustarFin(){const w=$('#finw'),h=w.querySelector('h1');if(!w.open||!h)return;const m=Math.min(w.clientWidth,560)*.7;h.style.fontSize='100px';h.style.fontSize=(100*m/h.offsetWidth).toFixed(2)+'px';w.style.setProperty('--fw-w',m+'px')}
+addEventListener('resize',ajustarFin);
 /* la onda baja y recién ahí se cierra el cuadro */
 async function cerrarFin(){const w=$('#finw');if(!w.open||w.dataset.closing)return;w.dataset.closing='1';
   const a=w.getAnimations();if(a.length)await Promise.race([Promise.allSettled(a.map(x=>x.finished)),new Promise(r=>setTimeout(r,700))]);
