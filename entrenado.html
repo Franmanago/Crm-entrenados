@@ -526,6 +526,29 @@ body.mini-on .tmr-fab{display:none}
 @keyframes felEnt{0%{opacity:0;transform:scale(.6) translateY(20px)}70%{transform:scale(1.04)}100%{opacity:1;transform:none}}
 @keyframes felSub{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fel-p{display:none}.fel-in,.fel-up{animation:none}}
+/* ===== Onda verde de cierre: al tildar el último ejercicio sube desde abajo y ocupa toda la pantalla ===== */
+#finw{position:fixed;inset:0;z-index:80;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#C8F23A;color:#0C0F0E;overflow-y:auto;overscroll-behavior:contain;opacity:0;transition:opacity .1s}
+#finw::backdrop{background:transparent;overflow:hidden;overscroll-behavior:contain}
+#finw[open]:not([data-closing]){opacity:1}
+.fw{min-height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(28px,env(safe-area-inset-bottom,0px))}
+.fw-k{font-size:1.125rem;font-weight:500}
+.fw h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.5rem,13.5vw,5rem);line-height:.92;letter-spacing:.01em;text-transform:none}
+.fw-d{margin:0;font-size:1.25rem;font-weight:700;line-height:1.3}
+.fw-t{margin:0;font-size:1.0625rem;font-weight:500;font-variant-numeric:tabular-nums}
+.fw-a{display:flex;flex-direction:column;gap:6px;margin-top:22px}
+.fw-a button{border:0;font:inherit;font-weight:700;border-radius:16px;color:#0C0F0E;background:transparent}
+.fw-a .fw-ok{min-height:64px;background:#0C0F0E;color:#C8F23A;font-size:1.1875rem}
+.fw-a .fw-no{min-height:48px;font-size:1rem;text-decoration:underline;text-underline-offset:4px}
+#finw :focus-visible{outline:3px solid #0C0F0E;outline-offset:3px}
+@media (prefers-reduced-motion:no-preference){
+  #finw{opacity:1;clip-path:circle(0px at 50% 100%);transition:clip-path .38s cubic-bezier(.5,0,.8,.4)}
+  #finw[open]:not([data-closing]){clip-path:circle(var(--fw-r,150vmax) at 50% 100%);transition:clip-path .62s cubic-bezier(.3,.1,.2,1)}
+  @starting-style{#finw[open]:not([data-closing]){clip-path:circle(0px at 50% 100%)}}
+  .fw>*{animation:fwSube .42s cubic-bezier(.2,.8,.2,1) both}
+  .fw>:nth-child(1){animation-delay:.24s}.fw>:nth-child(2){animation-delay:.3s}.fw>:nth-child(3){animation-delay:.36s}.fw>:nth-child(4){animation-delay:.42s}.fw>:nth-child(5){animation-delay:.48s}
+  @keyframes fwSube{from{opacity:0;transform:translateY(26px)}}
+}
+@media (forced-colors:active){.fw-a button{border:2px solid ButtonText}}
 /* ===== Inicio nuevo: barra de abajo, menú, inicio, marcas, novedades, perfil y consentimiento ===== */
 .h-l{display:flex;align-items:center;gap:8px;min-width:0}
 .h-menu{width:40px;height:40px;margin-left:-8px;border:0;border-radius:10px;background:transparent;color:var(--head-ink);display:grid;place-items:center;flex:none}
@@ -794,6 +817,7 @@ p,.hint{text-wrap:pretty}
 <main class="wrap" id="main"><div class="card msg"><p class="hint">Cargando tu rutina…</p></div></main>
 <nav id="bnav" aria-label="Secciones" hidden></nav>
 <div id="menu" hidden></div>
+<dialog id="finw" aria-labelledby="fw-h"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
@@ -1596,7 +1620,7 @@ function render0(){window.splashOff&&window.splashOff();
   }
   if(dia&&!gate&&!(diaCerrado(dia)&&!diaOpen)){const ya=regHoy('asis:'+dia.uid);
     h+=`<div class="asis fin dia-fin${ya?' si':''}">${diaCerrado(dia)?`<span>✓ <b>${esc(dia.nombre)}</b> terminado ${esc(cuando())}</span><button class="link" data-dclose="1">Minimizar</button>`:(()=>{const its=(dia.bloques||[]).flatMap(itemsReales),n=its.filter(i=>regHoy(i.uid)).length,ini=esHoy()?sesIni(dia):0;
-      return `<button class="asis-btn${n<its.length?' pend':''}" data-asis="${esc(dia.uid)}"><span>✓ Terminar ${esc(dia.nombre)}${esHoy()?'':' ('+esc(fLarga(fSel()))+')'}</span><small>${n} de ${its.length} ejercicios${ini?` · ⏱ <span data-reloj="${ini}">${reloj(Date.now()-ini)}</span>`:''}</small></button>`})()}</div>`}
+      return `<button class="asis-btn pend" data-asis="${esc(dia.uid)}"><span>✓ Terminar ${esc(dia.nombre)}${esHoy()?'':' ('+esc(fLarga(fSel()))+')'}</span><small>${n} de ${its.length} ejercicios${ini?` · ⏱ <span data-reloj="${ini}">${reloj(Date.now()-ini)}</span>`:''}</small></button>`})()}</div>`}
 
   h+='<p class="hint" style="text-align:center;margin-top:8px">'+(enApp()?'':'<button type="button" class="link" data-inst="1">Poner mi rutina en la pantalla del celular</button>')+'</p><div style="height:60px"></div><button class="tmr-fab" data-tmr="1" aria-label="Abrir timer" title="Timer">'+IC.tmr+'</button>';
   $('#main').innerHTML=h;
@@ -1737,11 +1761,33 @@ async function logRpc(args){
     const {p_ej,p_nombre,...old}=args;const r2=await sb.rpc('portal_log',old);if(!r2.error)return r2}
   return r;
 }
-function marcarAsis(b){
-  const uid=b.dataset.asis,off=b.dataset.off==='1';let d=null;for(const s2 of D.rutina.secciones||[])for(const x of s2.dias||[])if(x.uid===uid)d=x;
+/* ----- onda verde: aparece sola cuando se tilda el último ejercicio del día ----- */
+const diaCompleto=d=>{const its=(d&&d.bloques||[]).flatMap(itemsReales);return its.length>0&&its.every(i=>regHoy(i.uid))};
+let finT=null;
+function quizasFin(uid,espera){const d=diaDeItem(uid);clearTimeout(finT);if(!d||diaCerrado(d)||!diaCompleto(d))return;const f=fSel();
+  /* un instante para que se vea el tilde; si en ese rato destildó, cambió de fecha o de pantalla, no aparece */
+  finT=setTimeout(()=>{if(scr==='entrenar'&&f===fSel()&&diaCompleto(d)&&!diaCerrado(d))abrirFin(d)},espera??420)}
+function abrirFin(d){const w=$('#finw');if(!w||!w.showModal||w.open)return;const n=(d.bloques||[]).flatMap(itemsReales).length,i=esHoy()?sesIni(d):0,ms=i?Date.now()-i:0;
+  w.innerHTML=`<div class="fw"><span class="fw-k">${n===1?'Hiciste el ejercicio del día':`Hiciste los ${n} ejercicios`}</span><h1 id="fw-h">¿Terminamos?</h1><p class="fw-d">${esc(d.nombre||'Entrenamiento')}</p>${i&&ms<=SES_MAX?`<p class="fw-t">⏱ <span data-reloj="${i}">${reloj(ms)}</span> · desde las ${hhmm(i)}</p>`:esHoy()?'':`<p class="fw-t">${esc(cuando())}</p>`}
+    <div class="fw-a"><button type="button" class="fw-ok" data-fwok="${esc(d.uid)}" autofocus>Terminar entrenamiento</button><button type="button" class="fw-no" data-fwno="1">Todavía no</button></div></div>`;
+  delete w.dataset.closing;w.style.setProperty('--fw-r',Math.ceil(Math.hypot(innerWidth/2,innerHeight)+40)+'px');w.showModal();
+  try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+/* la onda baja y recién ahí se cierra el cuadro */
+async function cerrarFin(){const w=$('#finw');if(!w.open||w.dataset.closing)return;w.dataset.closing='1';
+  const a=w.getAnimations();if(a.length)await Promise.race([Promise.allSettled(a.map(x=>x.finished)),new Promise(r=>setTimeout(r,700))]);
+  delete w.dataset.closing;if(w.open)w.close()}
+$('#finw').addEventListener('cancel',ev=>{ev.preventDefault();cerrarFin()});
+$('#finw').addEventListener('click',async ev=>{const ok=ev.target.closest('[data-fwok]');
+  if(ok){if(ok.disabled)return;ok.disabled=true;const d=diaDeUid(ok.dataset.fwok);
+    /* se guarda y se dibuja debajo de la onda: al bajar ya se ve el día terminado */
+    marcarAsis(ok,true);await cerrarFin();if(d&&!D.rutina.controlCarga)mostrarFelic(d);return}
+  if(ev.target.closest('[data-fwno]'))cerrarFin()});
+function marcarAsis(b,onda){
+  const uid=b.dataset.asis||b.dataset.fwok,off=b.dataset.off==='1';let d=null;for(const s2 of D.rutina.secciones||[])for(const x of s2.dias||[])if(x.uid===uid)d=x;
   if(off){optim('asis:'+uid,null);if(d){store.set(cerrKey(d),'');store.set(sesK(d,'F'),'')}diaOpen=false}
   else{if(d&&esHoy()&&!diaCerrado(d))sesCerrar(d);const nuevo=!regHoy('asis:'+uid);if(nuevo)optim('asis:'+uid,{nota:'Asistió',nombre:d?d.nombre:'',ej:''});if(d)store.set(cerrKey(d),'1');diaOpen=false;
-    if(nuevo&&d&&!D.rutina.controlCarga)setTimeout(()=>mostrarFelic(d),120);
+    if(!onda&&nuevo&&d&&!D.rutina.controlCarga)setTimeout(()=>mostrarFelic(d),120);
+    if(onda){render();const c=document.querySelector('.dia-fin');if(c)c.scrollIntoView({block:'center'});return}
     setTimeout(()=>{const c=document.querySelector('.dia-fin');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},360)}
   animar(render,'.dia-fin');
 }
@@ -1761,6 +1807,7 @@ function tildar(b){
     const bl=blDe(uid);if(bl&&blHecho(bl)){delete blOpen[bl.uid];blCerr[bl.uid]=1;store.set(bltK(bl),String(Date.now()))}}
   const cambia=bl0&&antes!==blHecho(bl0);
   if(cambia)animar(render,'#bl-'+CSS.escape(bl0.uid));else render();
+  if(hoy)clearTimeout(finT);else quizasFin(uid);
 }
 function blDe(uid){for(const s2 of D.rutina?.secciones||[])for(const d of s2.dias||[])for(const b of d.bloques||[])if((b.items||[]).some(i=>i.uid===uid))return b;return null}
 document.addEventListener('change',async ev=>{
@@ -1803,7 +1850,7 @@ const Timer=(()=>{
       if(tm){plan=true;blUid=uid;const q=blAdj(b);c={w:Math.max(5,q.w),r:q.r,n:q.n,p:10,rv:q.rv,pre:'',modo:'int'}}
       else{const n=blAdj(b).ser;c=Object.assign({},libre,{n:n>0&&n<=50?n:libre.n,rv:0,modo:'int'})}}}
     el().hidden=false;document.body.classList.add('tmr-on');cfg()}
-  function cerrar(){stop();cr.run=false;const x=el(),fin=()=>{x.hidden=true;x.className='';document.body.classList.remove('tmr-on','tmr-full');estado='cfg'};if(sinMov()||x.hidden){fin();return}x.classList.add('sale');setTimeout(()=>{if(x.classList.contains('sale'))fin()},200)}
+  function cerrar(){const u=estado==='fin'&&plan&&ejs[0]?ejs[0].uid:null;if(u)quizasFin(u,260);stop();cr.run=false;const x=el(),fin=()=>{x.hidden=true;x.className='';document.body.classList.remove('tmr-on','tmr-full');estado='cfg'};if(sinMov()||x.hidden){fin();return}x.classList.add('sale');setTimeout(()=>{if(x.classList.contains('sale'))fin()},200)}
   function full(on){document.body.classList.toggle('tmr-full',!!on)}
   function cfg(){
     estado='cfg';full(true);el().className='';
@@ -1868,7 +1915,7 @@ const Timer=(()=>{
     for(const x of its){const r=await guardarEj(x.uid,{kg:x.kg||'',reps:''});if(!r.error)n++}
     const d=diaDeItem(ejs[0]?.uid);if(d&&!regHoy('asis:'+d.uid)){const a=await logRpc({p_token:token,p_rutina:D.rutina.id,p_item:'asis:'+d.uid,p_fecha:fSel(),p_kg:'',p_reps:'',p_cansancio:null,p_nota:'Asistió',p_ej:'',p_nombre:d.nombre});if(!a.error){D.registros=D.registros.filter(x=>x.id!==a.data.id);D.registros.push(a.data)}}
     if(blUid){for(const s2 of D.rutina?.secciones||[])for(const d of s2.dias||[])for(const b of d.bloques||[])if(b.uid===blUid&&blHecho(b)&&!store.get(bltK(b)))store.set(bltK(b),String(Date.now()))}
-    render();return n}
+    render();if(el().hidden&&n)quizasFin(ejs[0]?.uid);return n}
   async function terminado(){beep(1046,.2);setTimeout(()=>beep(1318,.4),250);vib([300,100,300,100,500]);estado='fin';
     let msg=ejs.length?'Volvé a la rutina para tildar los ejercicios.':'';
     if(plan){msg='Tildando los ejercicios…';pintaFin(msg);const n=await autoTilde();msg=n?`✓ Se tildaron los ${n} ejercicios del circuito.`:'✓ Los ejercicios ya estaban tildados.'}
@@ -1974,10 +2021,11 @@ document.addEventListener('submit',async ev=>{
   const c=f.cansancio.value;
   const it=findItem(uid)||{};
   const v=valores(uid);
+  const prim=!regHoy(uid);
   const {data,error}=await guardarEj(uid,{kg:v.kg,reps:v.reps,cansancio:c?Number(c):null,nota:f.nota.value.trim()});
   btn.disabled=false;
   if(error){ok.textContent=errTxt(error);ok.style.color='var(--bad)';return}
-  open[uid]={...open[uid],log:false};render();
+  open[uid]={...open[uid],log:false};render();if(prim)quizasFin(uid);
 });
 (async()=>{
   const cfg=window.APP_CONFIG||{};
