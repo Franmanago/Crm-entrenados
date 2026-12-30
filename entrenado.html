@@ -713,6 +713,11 @@ body.tmr-full #bnav{display:none}
 .cal-m:disabled{cursor:default;opacity:.55}
 .cal-l{display:flex;gap:16px;margin:12px 0 8px;font-size:.75rem;color:var(--muted)}
 .cal-l span{display:flex;align-items:center;gap:6px}.cal-l i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line)}.cal-l i.si:not(.pis,.dos){background:var(--ok-fill);border-color:var(--ok-line)}
+/* lo que usó la clase pasada en cada ejercicio */
+.ult-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;background:var(--surface-2);border-radius:9px;padding:6px 10px;font-size:.875rem;line-height:1.35}
+.ej.hecho .ult-v{background:var(--surface)}
+.ult-v span{color:var(--muted);font-size:.8125rem}.ult-v small{flex-basis:100%;color:var(--muted);font-size:.7812rem}
+.ej>.ult-v{margin-left:46px}@media (max-width:23.75em){.ej>.ult-v{margin-left:0}}
 /* detalle del día elegido en el calendario */
 button.cal-d{width:100%;min-width:0;padding:0;font-family:inherit;line-height:1;cursor:pointer}
 .cal-d.sel{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}.cal-d.sel.hoy{outline:0}
@@ -932,7 +937,7 @@ function progresion(it){const R=D.rutina,secs=R.secciones||[],out=[];
   /* si no hay semanas anteriores en la rutina, se muestran los últimos registros de este mismo ejercicio */
   if(!out.length){const vistos=new Set();for(const r of regsFor(it.uid)){if(r.fecha>=fSel()||vistos.has(r.fecha)||!(r.kg||r.reps))continue;vistos.add(r.fecha);out.unshift({lab:fmt(r.fecha),reps:'',kg:'',hizo:r});if(vistos.size>=3)break}}
   return out.slice(-4)}
-function progHTML(it,kHoy){if(!D.rutina)return '';const ps=progresion(it);if(!ps.length)return '';const u=uniDe(it);
+function progHTML(it,kHoy){if(!D.rutina)return '';const ps=progresion(it);if(!ps.length||(ps.length===1&&!ps[0].kg&&!ps[0].reps))return '';const u=uniDe(it);
   const ult=ps[ps.length-1],ref=nKg(ult.kg)??nKg(ult.hizo&&ult.hizo.kg),h=nKg(kHoy);let dif='';
   if(ref!=null&&h!=null){const d=+(h-ref).toFixed(2);dif=d>0?`<span class="pg-d up">▲ ${String(d).replace('.',',')} ${u}</span>`:d<0?`<span class="pg-d dn">▼ ${String(-d).replace('.',',')} ${u}</span>`:`<span class="pg-d">= igual</span>`}
   const t=(reps,k)=>[reps?esc(reps):'',k?esc(String(k).replace('.',','))+' '+u:''].filter(Boolean).join(' × ');
@@ -1179,7 +1184,10 @@ async function calcGuardar(b){const mov=b.dataset.calcsave,k=Number(b.dataset.kg
   if(error){b.disabled=false;alertMsg(/habilitado/.test(error.message||'')?'Ese movimiento ya no está habilitado. Avisale a tu entrenador.':errTxt(error));return}
   D.entrenado.rm=data.rm||{};D.entrenado.rmHist=data.rmHist||[];calcConf=null;alertMsg('Máximo guardado. Los kilos de tu rutina ya usan este valor.');render()}
 function calcLeer(){const g=id=>document.getElementById(id);if(!g('calc'))return;calc={kg:g('calc-kg').value.trim(),reps:g('calc-reps').value.trim(),rir:g('calc-rir').value,sel:g('calc-sel').value};calcConf=null;const o=g('calc-out');if(o)o.innerHTML=calcOutHTML()}
-document.addEventListener('input',ev=>{const t=ev.target;if(!t||!t.id)return;
+document.addEventListener('input',ev=>{const t=ev.target;
+  /* se guarda mientras escribe: si se bloquea el celular o se cierra la página, el peso no se pierde */
+  if(t&&t.dataset&&t.dataset.in&&t.dataset.in!=='uni'&&t.dataset.uid){const u=t.dataset.uid;if(!regHoy(u)){delete draft[u];fijoTag(u,fijar(u))}return}
+  if(!t||!t.id)return;
   if(t.id==='mm-q'){mmQ=t.value;const b=document.getElementById('mm-body');if(b)b.innerHTML=mmPickInner();return}
   if(t.id.startsWith('calc-'))calcLeer()});
 function chart(P,U){U=U||'kg';
@@ -1195,6 +1203,25 @@ function chart(P,U){U=U||'kg';
     <text x="${x(0)}" y="${H-6}" text-anchor="${P.length>1?'start':'middle'}" class="ax">${fmt(P[0][0])}</text>${P.length>1?`<text x="${x(P.length-1)}" y="${H-6}" text-anchor="end" class="ax">${fmt(P[P.length-1][0])}</text>`:''}
   </svg>`;
 }
+/* peso, reps y unidad que cambió para este día: quedan guardados en el celular aunque recargue o destilde, hasta que cambie de día */
+const dfK=uid=>'df:'+uid+':'+fSel();
+const dfGet=uid=>{try{return JSON.parse(store.get(dfK(uid))||'null')}catch(e){return null}};
+function fijar(uid){const c=document.querySelector(`.ej[data-uid="${CSS.escape(uid)}"]`),it=findItem(uid);if(!it||!c||!c.querySelector('[data-in="kg"]'))return false;
+  const v=valores(uid),o={};if(v.kgRaw!==String(kg(it)||'')||v.uni!==uniDe(it)){o.kg=v.kgRaw;o.uni=v.uni}
+  if(c.querySelector('[data-in="reps"]')&&v.reps!==String(it.reps||''))o.reps=v.reps;
+  const hay=Object.keys(o).length>0;try{hay?localStorage.setItem(dfK(uid),JSON.stringify(o)):localStorage.removeItem(dfK(uid))}catch(e){}
+  return hay}
+const fijoTxt=()=>esHoy()?'✓ Fijado para hoy':'✓ Fijado para ese día';
+/* el cartelito se actualiza sin redibujar, para no perder el toque en el tilde */
+function fijoTag(uid,on){const f=document.querySelector(`.ej[data-uid="${CSS.escape(uid)}"] .campos`);if(!f)return;let t=f.querySelector('.tag-mod');
+  if(!on){t&&t.remove();return}if(!t){t=document.createElement('span');t.className='tag-mod';f.appendChild(t)}t.textContent=fijoTxt()}
+(()=>{try{const l=iso(new Date(Date.now()-14*864e5));Object.keys(localStorage).forEach(k=>{const m=k.match(/^df:.*:(\d{4}-\d{2}-\d{2})$/);if(m&&m[1]<l)localStorage.removeItem(k)})}catch(e){}})();
+/* la clase pasada: el último registro de este ejercicio antes de la fecha, aunque haya sido en otro día, semana o rutina */
+function clasePasada(it){let u=null;for(const r of D.registros||[]){if(!esEjReg(r)||!(r.fecha<fSel())||!(r.kg||r.reps))continue;
+    if(r.item!==it.uid&&!mismoEj(it,r))continue;if(!u||r.fecha>u.fecha||(r.fecha===u.fecha&&(r.ts||0)>(u.ts||0)))u=r}return u}
+function clasePasadaHTML(it,tm){const r=clasePasada(it);if(!r)return '';const t=hizoTxt(tm?'':r.reps,r.kg,it);if(!t)return '';
+  const ex=[r.cansancio?'Cansancio '+r.cansancio+'/10':'',r.nota&&r.nota!=='Hecho'?'«'+r.nota+'»':''].filter(Boolean).join(' · ');
+  return `<div class="ult-v"><span>Clase pasada (${DIAS_N[parse(r.fecha).getDay()].slice(0,3)} ${fmt(r.fecha)})</span><b>${esc(t)}</b>${ex?`<small>${esc(ex)}</small>`:''}</div>`}
 const regHoy=(item)=>(D.registros||[]).find(r=>r.item===item&&r.fecha===fSel());
 let editB=false,editC={},draft={},fechaSel=null;
 const fSel=()=>fechaSel||iso(today());
@@ -1551,16 +1578,17 @@ function render0(){window.splashOff&&window.splashOff();
     for(const it of b.items){
       const v=D.videos[it.ej],yt=ytId(v),k=kg(it),last=regsFor(it.uid),hoyReg=last.find(r=>r.fecha===fSel());
       const o=open[it.uid]||{};
-      const dr=draft[it.uid]||{},hk=hoyReg?kgSplit(hoyReg.kg,uniDe(it)):null,un=dr.uni||(hk?hk.u:store.get('uni:'+it.uid)||uniDe(it));const vk=dr.kg??(hoyReg?hk.v:k),vr=dr.reps??(hoyReg?(hoyReg.reps||''):(it.reps||''));
+      const dr=draft[it.uid]||(!hoyReg&&dfGet(it.uid))||{},hk=hoyReg?kgSplit(hoyReg.kg,uniDe(it)):null,un=dr.uni||(hk?hk.u:store.get('uni:'+it.uid)||uniDe(it));const vk=dr.kg??(hoyReg?hk.v:k),vr=dr.reps??(hoyReg?(hoyReg.reps||''):(it.reps||''));
       const mK=String(vk)!==String(k||'')||un!==uniDe(it),mR=String(vr)!==String(it.reps||''),ok=!!hoyReg;
       h+=`<div class="ej${ok?' hecho':''}" data-uid="${esc(it.uid)}">
         <div class="ej-top"><button class="chk" data-chk="${esc(it.uid)}" aria-pressed="${ok}" aria-label="${ok?'Hecho. Tocá para desmarcar':'Marcar como hecho'}" title="${ok?'Hecho':'Marcar como hecho'}">✓</button><div class="ej-n">${esc(it.nombre)}</div>${v?`<button class="vbtn" data-video="${esc(it.uid)}" aria-expanded="${!!o.video}">${o.video?'Cerrar':'▶ Video'}</button>`:''}</div>
-        <div class="campos">${b.modo==='timer'?'':`<label class="campo">Reps<input data-in="reps" data-uid="${esc(it.uid)}" value="${esc(vr)}" style="${anchoIn(vr)}" placeholder="—" class="${mR?'mod':''}" autocomplete="off"></label><span class="x">×</span>`}${cargaCampo(it,vk,mK,un)}${it.pct?`<span class="pc">${(()=>{const a=ajusteHoy();return a&&ajustable(it)?Math.max(0,Number(it.pct)+a.pct):esc(it.pct)})()}% de tu máximo</span>`:''}${mK||(mR&&b.modo!=='timer')?`<span class="tag-mod">Cambiado</span>`:''}</div>
-        ${b.modo==='timer'?'':progHTML(it,k)}
+        <div class="campos">${b.modo==='timer'?'':`<label class="campo">Reps<input data-in="reps" data-uid="${esc(it.uid)}" value="${esc(vr)}" style="${anchoIn(vr)}" placeholder="—" class="${mR?'mod':''}" autocomplete="off"></label><span class="x">×</span>`}${cargaCampo(it,vk,mK,un)}${it.pct?`<span class="pc">${(()=>{const a=ajusteHoy();return a&&ajustable(it)?Math.max(0,Number(it.pct)+a.pct):esc(it.pct)})()}% de tu máximo</span>`:''}${mK||(mR&&b.modo!=='timer')?`<span class="tag-mod">${ok?'Cambiado':fijoTxt()}</span>`:''}</div>
+        ${clasePasadaHTML(it,b.modo==='timer')}
+        ${b.modo==='timer'?'':progHTML(it,un===uniDe(it)?vk:k)}
         ${(()=>{const a=ajusteHoy();return a&&ajustable(it)?`<div class="aj-n aj-${a.k}">Planificado <s>${esc(kgBase(it))} kg</s> → hoy <b>${esc(kg(it))} kg</b> (${Math.max(0,Number(it.pct)+a.pct)}% en vez de ${esc(it.pct)}%) · dejá ${a.rir} reps en reserva</div>`:''})()}
         ${it.notas?`<div class="nota">${esc(it.notas)}</div>`:''}
         ${o.video&&v?(yt?`<div class="video ${yt.short?'v916':'v169'}"><iframe src="https://www.youtube-nocookie.com/embed/${esc(yt.id)}?rel=0&playsinline=1" title="Video de ${esc(it.nombre)}" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`:'')+`<a class="yt" href="${esc(v)}" target="_blank" rel="noopener">Abrir en YouTube</a>`:''}
-        <div class="ej-pie">${(()=>{const pv=last.find(r=>r.fecha<fSel());return pv?`<span class="ult">Última vez (${fmt(pv.fecha)}): ${[pv.reps?esc(pv.reps)+' reps':'',pv.kg?esc(kgTxt(pv.kg,it)):''].filter(Boolean).join(' × ')}${pv.cansancio?' · cansancio '+pv.cansancio:''}</span>`:'<span></span>'})()}<span class="guardando" data-st="${esc(it.uid)}"></span>${o.log?'':`<button class="mas" data-log="${esc(it.uid)}">${hoyReg&&(hoyReg.cansancio||(hoyReg.nota&&hoyReg.nota!=='Hecho'))?'Comentario ✓':'+ Comentario'}</button>`}</div>
+        <div class="ej-pie"><span></span><span class="guardando" data-st="${esc(it.uid)}"></span>${o.log?'':`<button class="mas" data-log="${esc(it.uid)}">${hoyReg&&(hoyReg.cansancio||(hoyReg.nota&&hoyReg.nota!=='Hecho'))?'Comentario ✓':'+ Comentario'}</button>`}</div>
         ${o.log?logHTML(it,hoyReg,last):''}
       </div>`;
     }
@@ -1727,7 +1755,7 @@ async function guardarEj(uid,o){
 function diaDeItem(uid){for(const s of D.rutina?.secciones||[])for(const d of s.dias||[])for(const b of d.bloques||[])if((b.items||[]).some(i=>i.uid===uid))return d;return null}
 function tildar(b){
   const uid=b.dataset.chk,hoy=regHoy(uid),bl0=blDe(uid),antes=bl0?blHecho(bl0):false;
-  if(hoy){optim(uid,null);const bl=blDe(uid);if(bl)store.set(bltK(bl),'')}
+  if(hoy){fijar(uid);delete draft[uid];optim(uid,null);const bl=blDe(uid);if(bl)store.set(bltK(bl),'')}
   else{const v=valores(uid);optim(uid,{kg:v.kg,reps:v.reps});delete draft[uid];try{localStorage.removeItem(drKey(uid))}catch(e){}
     const d=diaDeItem(uid);if(d&&!regHoy('asis:'+d.uid)){optim('asis:'+d.uid,{nota:'Asistió',nombre:d.nombre,ej:''});const i=esHoy()?sesIni(d):0;alertMsg(i?`${d.nombre} en curso · ⏱ desde las ${hhmm(i)}`:`${d.nombre} marcado como hecho ${cuando()}`)}
     const bl=blDe(uid);if(bl&&blHecho(bl)){delete blOpen[bl.uid];blCerr[bl.uid]=1;store.set(bltK(bl),String(Date.now()))}}
@@ -1742,8 +1770,8 @@ document.addEventListener('change',async ev=>{
   const inp=ev.target.closest('[data-in]');if(!inp)return;
   const uid=inp.dataset.uid;const v=valores(uid);draft[uid]={kg:v.kgRaw,reps:v.reps,uni:v.uni};
   const hoy=regHoy(uid);const st=document.querySelector(`[data-st="${CSS.escape(uid)}"]`);
-  if(inp.dataset.in==='uni'){store.set('uni:'+uid,inp.value);if(!hoy){render();return}}
-  if(!hoy){const c=inp.closest('.ej'),it=findItem(uid)||{};const ref=inp.dataset.in==='kg'?String(kg(it)||''):String(it.reps||'');inp.classList.toggle('mod',inp.value.trim()!==ref);return}
+  if(inp.dataset.in==='uni'){store.set('uni:'+uid,inp.value);if(!hoy){fijar(uid);render();return}}
+  if(!hoy){const c=inp.closest('.ej'),it=findItem(uid)||{};const ref=inp.dataset.in==='kg'?String(kg(it)||''):String(it.reps||'');inp.classList.toggle('mod',inp.value.trim()!==ref);fijoTag(uid,fijar(uid));return}
   if(st)st.textContent='Guardando…';
   const r=await guardarEj(uid,{kg:v.kg,reps:v.reps,cansancio:hoy.cansancio??null,nota:hoy.nota||''});
   if(r.error){if(st){st.textContent=errTxt(r.error);st.style.color='var(--bad)'}return}
